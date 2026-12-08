@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>driftboard peer demo</title>
+<p>Open as <code>index.html#&lt;ticket&gt;</code>.</p>
+<form><input id="id" value="from_browser"> <button>Add element</button></form>
+<p id="status"></p>
+<pre id="board"></pre>
+<script type="module">
+const worker = new Worker("./worker.js", { type: "module" });
+worker.onmessage = ({ data }) => {
+  if (data.type === "board") document.getElementById("board").textContent = data.elements;
+  else document.getElementById("status").textContent = data.text;
+};
+worker.postMessage({ type: "open", ticket: decodeURIComponent(location.hash.slice(1)) });
+document.querySelector("form").onsubmit = (e) => {
+  e.preventDefault();
+  worker.postMessage({ type: "upsert", id: document.getElementById("id").value, element: { x: 1 } });
+};
+</script>

@@ -1,0 +1,18 @@
+[package]
+name = "driftboard-wasm"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+driftboard-core.workspace = true
+driftboard-net.workspace = true
+iroh.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+# Must equal the installed `wasm-bindgen` CLI version.
+js-sys = "0.3"
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"

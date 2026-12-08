@@ -4,7 +4,7 @@ Local-first, peer-to-peer collaborative whiteboard. Edit offline; changes merge 
 
 Rust · [iroh](https://iroh.computer) · [Automerge](https://automerge.org) · WebAssembly · [Excalidraw](https://excalidraw.com) UI
 
-> Early development. `core`, `net` and the native `node` work; there is no browser UI yet. See the [roadmap](docs/roadmap.md).
+> Early development. `core`, `net`, the native `node` and the browser module work; there is no drawing UI yet. See the [roadmap](docs/roadmap.md).
 
 ## Documentation
 
@@ -28,6 +28,18 @@ cargo run -p driftboard-node -- --data b show
 ```
 
 The ticket contains the board key. Treat it as a password.
+
+## Browser peer demo
+
+Needs `clang` and `cargo install wasm-bindgen-cli --version 0.2.130 --locked`.
+
+```sh
+cargo build -p driftboard-wasm --target wasm32-unknown-unknown --release
+wasm-bindgen --target web --out-dir crates/wasm/demo/pkg target/wasm32-unknown-unknown/release/driftboard_wasm.wasm
+python -m http.server 8765 --bind 127.0.0.1 --directory crates/wasm/demo
+```
+
+With `serve` running, open `http://127.0.0.1:8765/#<ticket>`.
 
 ## Develop
 

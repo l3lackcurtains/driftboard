@@ -736,6 +736,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "driftboard-wasm"
+version = "0.1.0"
+dependencies = [
+ "driftboard-core",
+ "driftboard-net",
+ "iroh",
+ "js-sys",
+ "serde_json",
+ "tokio",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "ed25519"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

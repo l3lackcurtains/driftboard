@@ -1,7 +1,7 @@
 # Workflows
 
-Status: connect, authenticate, sync and reconnect work between native peers. Browser and UI steps
-are designed, not built.
+Status: connect, authenticate, sync and reconnect work between native peers and from a browser
+worker to a node. UI steps and browser persistence are designed, not built.
 
 ## Create and join
 

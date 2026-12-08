@@ -1,6 +1,7 @@
 # Architecture
 
-Status: `core`, `net` and `node` are built. `wasm` and `web` are designed, not built.
+Status: `core`, `net`, `node` and `wasm` are built. `web` is designed, not built, and nothing is
+saved in the browser yet.
 
 ## Goals
 
