@@ -1,104 +1,334 @@
-import { createSignal, onSettled } from "solid-js";
-import { Canvas, type Tool } from "./canvas";
-import { Doc } from "./doc";
-import type { FromWorker, ToWorker } from "./messages";
+import { Excalidraw, CaptureUpdateAction, exportToCanvas, useHandleLibrary } from "@excalidraw/excalidraw";
+import type { ComponentProps } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Boards, newBoard } from "./Boards";
+import { Bridge, type Element } from "./bridge";
+import { boardId, db, remember } from "./db";
+import { BoardsIcon, CheckIcon, LinkIcon, PlusIcon } from "./icons";
+import { Network } from "./Network";
+import { type FromWorker, hasRelay, type Link, type Presence, type ToWorker } from "./messages";
 
-const TOOLS: [Tool, string, string][] = [
-  ["select", "Select", "V"],
-  ["hand", "Pan", "H"],
-  ["rect", "Rectangle", "R"],
-  ["ellipse", "Ellipse", "O"],
-  ["arrow", "Arrow", "A"],
-  ["draw", "Draw", "P"],
-  ["text", "Text", "T"],
-];
+type Props = ComponentProps<typeof Excalidraw>;
+type Api = Parameters<NonNullable<Props["excalidrawAPI"]>>[0];
+type Collaborators = NonNullable<Parameters<Api["updateScene"]>[0]["collaborators"]>;
+
+// Fonts are served from this origin.
+(window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/";
+
+const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
+// The library site sends its result back to the window with this name, so it
+// lands in this tab instead of a new one.
+window.name ||= `driftboard-${crypto.randomUUID()}`;
+
+type Adapter = Parameters<typeof useHandleLibrary>[0] extends infer O
+  ? O extends { adapter: infer A }
+    ? A
+    : never
+  : never;
+
+const library = {
+  load: async () => {
+    const row = await db.library.get("items");
+    return row ? { libraryItems: row.items } : null;
+  },
+  save: async ({ libraryItems }: { libraryItems: unknown }) => {
+    await db.library.put({ id: "items", items: libraryItems });
+  },
+} as Adapter;
+
+const savedName =
+  localStorage.getItem("name") ??
+  `${pick(["Amber", "Calm", "Swift", "Quiet", "Bright"])} ${pick(["Otter", "Heron", "Fox", "Lynx", "Wren"])}`;
+localStorage.setItem("name", savedName);
 
 export function App() {
-  let container!: HTMLDivElement;
-  let canvas: Canvas | undefined;
-  const [tool, setTool] = createSignal<Tool>("select");
-  const [link, setLink] = createSignal("");
-  const [host, setHost] = createSignal(false);
-  const [peers, setPeers] = createSignal(0);
-  const [error, setError] = createSignal("");
-  const [copied, setCopied] = createSignal(false);
+  const [api, setApi] = useState<Api | null>(null);
+  useHandleLibrary({ excalidrawAPI: api, adapter: library });
+  const [loaded, setLoaded] = useState(false);
+  const [blank, setBlank] = useState(true);
+  const [role, setRole] = useState<"hosting" | "joined" | "starting">("starting");
+  const [peers, setPeers] = useState(0);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [shareable, setShareable] = useState(false);
+  const [name, setName] = useState(savedName);
 
-  onSettled(() => {
-    const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-    const post = (message: ToWorker) => worker.postMessage(message);
-    const doc = new Doc((seq, changes) => post({ type: "upsert", seq, changes }));
-    canvas = new Canvas(container, doc, setTool, (x, y) => post({ type: "cursor", x, y }));
+  const worker = useRef<Worker | null>(null);
+  const bridge = useRef(new Bridge());
+  const snapshot = useRef<Extract<FromWorker, { type: "board" }> | null>(null);
+  const apply = useRef(() => {});
+  const others = useRef(new Map<string, Presence & { seen: number }>());
+  const showOthers = useRef(() => {});
+  const mine = useRef<Presence>({ x: 0, y: 0, name: savedName, down: false, selected: [] });
+  const sent = useRef(0);
+  const link = useRef("");
+  const editor = useRef<Api | null>(null);
+  const pending = useRef(0);
+  const board = useRef("");
+  const noting = useRef(0);
+  const [listing, setListing] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [network, setNetwork] = useState<{ id: string; links: Link[] }>({ id: "", links: [] });
+  const [inspecting, setInspecting] = useState(false);
 
-    worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
+  // Reaching the creator takes a while, so do not report failure straight away.
+  useEffect(() => {
+    setSlow(false);
+    if (role !== "joined" || peers) return;
+    const timer = setTimeout(() => setSlow(true), 20_000);
+    return () => clearTimeout(timer);
+  }, [role, peers]);
+
+  const post = (message: ToWorker) => worker.current?.postMessage(message);
+  const announce = () => post({ type: "presence", state: mine.current });
+
+  /** Writes what changed in the editor to the document. */
+  const flush = () => {
+    clearTimeout(pending.current);
+    pending.current = 0;
+    const elements = editor.current?.getSceneElementsIncludingDeleted();
+    const batch = elements && bridge.current.local(elements as unknown as Element[]);
+    if (batch) post({ type: "upsert", ...batch });
+  };
+
+  /** Updates this board's entry in the list, once changes settle. */
+  const note = () => {
+    noting.current ||= window.setTimeout(async () => {
+      noting.current = 0;
+      // Before the first snapshot the editor is empty only because it is loading.
+      if (!board.current || !snapshot.current || !editor.current) return;
+      const elements = editor.current.getSceneElements();
+      const preview = elements.length
+        ? (await exportToCanvas({ elements, files: null, maxWidthOrHeight: 240 })).toDataURL()
+        : "";
+      await remember(board.current, link.current, preview);
+    }, 1500);
+  };
+
+  useEffect(() => {
+    // Do not lose the last moments of a stroke when the tab closes.
+    addEventListener("pagehide", flush);
+    const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    worker.current = w;
+    w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === "ready") {
+        link.current = data.ticket;
+        localStorage.setItem("last", data.ticket);
+        setShareable(hasRelay(data.ticket));
+        void boardId(data.ticket).then((id) => {
+          board.current = id;
+          note();
+        });
         history.replaceState(null, "", `#${encodeURIComponent(data.ticket)}`);
-        setLink(location.href);
-        setHost(data.host);
+        setRole(data.host ? "hosting" : "joined");
       } else if (data.type === "board") {
-        if (doc.receive(data.seq, data.shapes)) canvas?.render();
-      } else if (data.type === "cursor") {
-        canvas?.showCursor(data.peer, data.x, data.y);
+        snapshot.current = data;
+        setLoaded(true);
+        setBlank(!Object.keys(data.elements).length);
+        apply.current();
+        note();
       } else if (data.type === "peers") {
         setPeers(data.count);
+        if (data.count) setError("");
+      } else if (data.type === "network") {
+        setNetwork(data);
+      } else if (data.type === "presence") {
+        others.current.set(data.peer, { ...data.state, seen: Date.now() });
+        showOthers.current();
       } else {
         setError(data.message);
       }
     };
-    post({ type: "open", ticket: decodeURIComponent(location.hash.slice(1)) || null });
-
-    return () => {
-      canvas?.destroy();
-      worker.terminate();
+    // A library being added is not a board link: stay on the last board.
+    const adding = location.hash.startsWith("#addLibrary");
+    const ticket = adding
+      ? localStorage.getItem("last")
+      : decodeURIComponent(location.hash.slice(1)) || null;
+    const copy = (!ticket && sessionStorage.getItem("copy")) || undefined;
+    sessionStorage.removeItem("copy");
+    w.postMessage({ type: "open", ticket, copy } satisfies ToWorker);
+    // Another board's link pasted into this tab.
+    const reload = (event: HashChangeEvent) => {
+      if (!event.newURL.includes("#addLibrary")) location.reload();
     };
-  });
+    addEventListener("hashchange", reload);
+    return () => {
+      removeEventListener("hashchange", reload);
+      removeEventListener("pagehide", flush);
+      w.terminate();
+    };
+  }, []);
 
-  const status = () => {
-    if (!link()) return error() || "connecting…";
-    if (!host() && peers() === 0) return "host unreachable, retrying";
-    return `${host() ? "hosting" : "joined"} · ${peers()} connected`;
-  };
+  useEffect(() => {
+    if (!api) return;
+    editor.current = api;
+    apply.current = () => {
+      if (!snapshot.current) return;
+      const { seq, elements } = snapshot.current;
+      const current = api.getSceneElementsIncludingDeleted() as unknown as Element[];
+      const next = bridge.current.remote(seq, elements, current);
+      if (!next) return;
+      api.updateScene({
+        elements: next as never,
+        // Other people's edits stay out of this user's undo history.
+        captureUpdate: CaptureUpdateAction.NEVER,
+      });
+      // Bring a board that just arrived into view. Never move the view under a stroke.
+      if (!current.length) api.scrollToContent();
+    };
+    showOthers.current = () => {
+      const collaborators: Collaborators = new Map();
+      for (const [peer, state] of others.current) {
+        collaborators.set(peer as never, {
+          socketId: peer as never,
+          username: state.name,
+          pointer: { x: state.x, y: state.y, tool: "pointer" },
+          button: state.down ? "down" : "up",
+          selectedElementIds: Object.fromEntries(state.selected.map((id) => [id, true as const])),
+        });
+      }
+      api.updateScene({ collaborators });
+    };
+    apply.current();
 
-  const copy = async () => {
-    await navigator.clipboard.writeText(link());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
+    // Repeating our state keeps us visible; silent peers are dropped.
+    const timer = setInterval(() => {
+      announce();
+      for (const [peer, state] of others.current) {
+        if (Date.now() - state.seen > 8000) others.current.delete(peer);
+      }
+      showOthers.current();
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [api]);
+
+  const status =
+    role === "starting"
+      ? "Starting…"
+      : !shareable
+        ? role === "hosting"
+          ? "Connecting to relay…"
+          : "Bad link"
+        : peers
+          ? `${peers} connected`
+          : role === "hosting"
+            ? "Only you"
+            : slow
+              ? "Creator unreachable"
+              : "Connecting…";
+
+  const loading = !loaded
+    ? "Opening board…"
+    : role === "joined" && !peers && blank && !slow
+      ? "Fetching the board from its creator…"
+      : "";
 
   return (
     <>
-      <div ref={container} class="stage" />
-      <div class="bar">
-        {TOOLS.map(([name, label, key]) => (
+    {loading && (
+      <div className="loading" role="status">
+        <span />
+        {loading}
+      </div>
+    )}
+    {inspecting && (
+      <Network
+        {...network}
+        role={role}
+        relay={link.current.split("|")[1] ?? ""}
+        onClose={() => setInspecting(false)}
+        names={new Map([...others.current].map(([peer, state]) => [peer, state.name]))}
+      />
+    )}
+    {listing && <Boards current={board.current} onClose={() => setListing(false)} />}
+    <Excalidraw
+      excalidrawAPI={setApi}
+      autoFocus
+      handleKeyboardGlobally
+      isCollaborating={peers > 0}
+      UIOptions={{ canvasActions: { loadScene: false }, tools: { image: false } }}
+      onChange={(_, state) => {
+        document.documentElement.dataset.theme = state.theme;
+        // Batched: the editor reports every pointer move.
+        pending.current ||= window.setTimeout(flush, 60);
+        note();
+        // Capped so a large selection still fits in one presence message.
+        const selected = Object.keys(state.selectedElementIds).slice(0, 15);
+        if (selected.join() !== mine.current.selected.join()) {
+          mine.current = { ...mine.current, selected };
+          announce();
+        }
+      }}
+      onPointerUpdate={({ pointer, button }) => {
+        const down = button === "down";
+        const pressed = down !== mine.current.down;
+        mine.current = { ...mine.current, x: pointer.x, y: pointer.y, down };
+        if (!pressed && Date.now() - sent.current < 50) return;
+        sent.current = Date.now();
+        announce();
+      }}
+      renderTopRightUI={() => (
+        <div className="share">
           <button
             type="button"
-            title={`${label} (${key})`}
-            aria-pressed={tool() === name ? "true" : "false"}
-            onClick={() => canvas?.setTool(name)}
+            className="status"
+            data-state={error ? "error" : peers ? "online" : role === "hosting" && shareable ? "alone" : "waiting"}
+            title={error || "Show network"}
+            aria-expanded={inspecting}
+            onClick={() => setInspecting(!inspecting)}
           >
-            {label}
+            {status}
           </button>
-        ))}
-        <input
-          type="color"
-          title="Colour"
-          value="#1e1e1e"
-          onChange={(e) => canvas?.setColor(e.currentTarget.value)}
-        />
-        <button type="button" title="Download as PNG" onClick={() => canvas?.exportPng()}>
-          Export
-        </button>
-      </div>
-      <div class="share">
-        <span title={error()}>{status()}</span>
-        <button
-          type="button"
-          title="Anyone with this link can view and edit"
-          disabled={!link()}
-          onClick={() => void copy()}
-        >
-          {copied() ? "Copied" : "Copy link"}
-        </button>
-      </div>
+          {role === "joined" && !peers && (slow || !shareable) && (
+            <button
+              type="button"
+              title="Start a new board from this saved copy, with you as creator"
+              onClick={() => {
+                sessionStorage.setItem("copy", board.current);
+                newBoard();
+              }}
+            >
+              Host a copy
+            </button>
+          )}
+          <input
+            aria-label="Your name"
+            title="Your name, as others see it"
+            value={name}
+            maxLength={40}
+            onChange={(event) => {
+              const value = event.target.value;
+              setName(value);
+              localStorage.setItem("name", value);
+              mine.current = { ...mine.current, name: value };
+              announce();
+            }}
+          />
+          <button type="button" title="My boards" onClick={() => setListing(true)}>
+            {BoardsIcon}
+            <span className="label">Boards</span>
+          </button>
+          <button type="button" className="icon" title="New board" aria-label="New board" onClick={newBoard}>
+            {PlusIcon}
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={!shareable}
+            onClick={async () => {
+              await navigator.clipboard.writeText(
+                `${location.origin}/#${encodeURIComponent(link.current)}`,
+              );
+              setCopied(true);
+              setTimeout(() => setCopied(false), 2000);
+            }}
+          >
+            {copied ? CheckIcon : LinkIcon}
+            {copied ? "Copied" : "Share"}
+          </button>
+        </div>
+      )}
+    />
     </>
   );
 }

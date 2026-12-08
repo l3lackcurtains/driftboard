@@ -4,6 +4,8 @@ dependsOn: ['wasm']
 
 fileGroups:
   app: ['src/**/*', 'index.html', 'package.json', 'tsconfig.json', 'vite.config.ts']
+  # The wasm bindings are generated and git-ignored, so track what they come from.
+  rust: ['/Cargo.toml', '/Cargo.lock', '/packages/**/*.rs', '/packages/**/Cargo.toml']
 
 tasks:
   dev:
@@ -13,12 +15,12 @@ tasks:
   typecheck:
     command: 'pnpm exec tsc --noEmit'
     deps: ['wasm:build']
-    inputs: ['@group(app)']
+    inputs: ['@group(app)', '@group(rust)']
   test:
     command: 'pnpm exec vitest run'
-    inputs: ['@group(app)']
+    inputs: ['@group(app)', '@group(rust)']
   build:
     command: 'pnpm exec vite build'
     deps: ['typecheck']
-    inputs: ['@group(app)']
+    inputs: ['@group(app)', '@group(rust)']
     outputs: ['dist']

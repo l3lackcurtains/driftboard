@@ -29,12 +29,12 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  participant C as Canvas (Konva)
-  participant D as Doc
+  participant C as Excalidraw
+  participant D as Bridge
   participant W as Worker (core)
   participant P as Peers
-  C->>D: Changed fields of one shape
-  D->>W: upsert with sequence number
+  C->>D: All elements (onChange)
+  D->>W: Changed fields, with sequence number
   W->>W: Merge, save to IndexedDB
   W->>P: SYNC
 ```
@@ -45,16 +45,16 @@ sequenceDiagram
 sequenceDiagram
   participant P as Peer
   participant W as Worker (core)
-  participant D as Doc
-  participant C as Canvas (Konva)
+  participant D as Bridge
+  participant C as Excalidraw
   P->>W: SYNC
   W->>W: Merge, save to IndexedDB
   W->>D: Snapshot with last local sequence number
   D->>D: Drop if older than local writes
-  D->>C: Render
+  D->>C: Changed elements, outside undo history
 ```
 
-Undo reverts only this user's own latest change, as a new edit.
+Undo is Excalidraw's own and covers only this user's edits.
 
 ## Offline and reconnect
 

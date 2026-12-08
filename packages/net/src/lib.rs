@@ -11,19 +11,31 @@ pub use iroh_gossip::{ALPN as GOSSIP_ALPN, net::Gossip};
 pub use key::BoardKey;
 pub use presence::{MAX_PRESENCE, PresenceReceiver, PresenceSender, join_presence};
 pub use session::{Role, run_session};
-pub use shared::SharedBoard;
+pub use shared::{Link, SharedBoard};
 pub use ticket::Ticket;
 
 use std::{sync::Arc, time::Duration};
 
 use iroh::{
     Endpoint, EndpointAddr, EndpointId,
-    endpoint::Connection,
+    endpoint::{Connection, QuicTransportConfig},
     protocol::{AcceptError, ProtocolHandler},
 };
 use tokio::sync::Semaphore;
 
 pub const ALPN: &[u8] = b"driftboard/sync/1";
+/// A closed browser sends no goodbye, so silence is how we learn it left.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(12);
+const KEEP_ALIVE: Duration = Duration::from_secs(4);
+
+/// Transport settings every peer should bind its endpoint with.
+pub fn transport_config() -> QuicTransportConfig {
+    QuicTransportConfig::builder()
+        .max_idle_timeout(IDLE_TIMEOUT.try_into().ok())
+        .keep_alive_interval(KEEP_ALIVE)
+        .build()
+}
+
 /// Concurrent incoming sessions per process.
 const MAX_SESSIONS: usize = 64;
 const OPEN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -75,6 +87,7 @@ impl ProtocolHandler for SyncProtocol {
         let (send, recv) = n0_future::time::timeout(OPEN_TIMEOUT, conn.accept_bi())
             .await
             .map_err(AcceptError::from_err)??;
+        let _link = self.board.attach(&conn);
         let result = run_session(
             recv,
             send,
@@ -103,6 +116,7 @@ pub async fn connect(
     let conn = endpoint.connect(peer, ALPN).await.map_err(|e| failed(&e))?;
     let ids = (endpoint.id(), conn.remote_id());
     let (send, recv) = conn.open_bi().await.map_err(|e| failed(&e))?;
+    let _link = board.attach(&conn);
     let result = run_session(recv, send, board, key, Role::Dialer, ids, until_synced).await;
     conn.close(0u32.into(), b"done");
     result

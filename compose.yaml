@@ -1,0 +1,15 @@
+# An always-on peer. `docker compose logs node` shows the board's ticket.
+services:
+  node:
+    build:
+      context: .
+      dockerfile: apps/node/Dockerfile
+    restart: unless-stopped
+    init: true
+    # The node saves and exits cleanly on Ctrl-C.
+    stop_signal: SIGINT
+    volumes:
+      - data:/data
+
+volumes:
+  data:

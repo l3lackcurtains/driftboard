@@ -2,9 +2,10 @@
 
 use driftboard_core::{Board, Element};
 use driftboard_net::{ALPN, BoardKey, SharedBoard, SyncProtocol, Ticket, connect};
-use driftboard_net::{GOSSIP_ALPN, Gossip, PresenceReceiver, PresenceSender, join_presence};
+use driftboard_net::{
+    GOSSIP_ALPN, Gossip, PresenceReceiver, PresenceSender, join_presence, transport_config,
+};
 use iroh::{Endpoint, EndpointAddr, SecretKey, endpoint::presets, protocol::Router};
-use n0_future::time::{Duration, timeout};
 use tokio::sync::watch;
 use wasm_bindgen::prelude::*;
 
@@ -44,6 +45,7 @@ impl Peer {
         let board = SharedBoard::new(board);
         let endpoint = Endpoint::builder(presets::N0)
             .secret_key(SecretKey::from_bytes(&secret))
+            .transport_config(transport_config())
             .bind()
             .await
             .map_err(js)?;
@@ -58,8 +60,6 @@ impl Peer {
             .accept(ALPN, protocol)
             .accept(GOSSIP_ALPN, gossip.clone())
             .spawn();
-        // A link needs a relay. Offline, carry on without one.
-        let _ = timeout(Duration::from_secs(5), router.endpoint().online()).await;
         let (presence, incoming) = join_presence(&gossip, router.endpoint(), &key, remote.clone())
             .await
             .map_err(js)?;
@@ -87,6 +87,38 @@ impl Peer {
         // IP addresses are useless to browsers and should not be in links.
         ticket.direct.clear();
         ticket.to_string()
+    }
+
+    /// This peer's public id.
+    pub fn id(&self) -> String {
+        self.router.endpoint().id().to_string()
+    }
+
+    /// Open sync connections as a JSON array.
+    pub fn links(&self) -> String {
+        let links: Vec<_> = self
+            .board
+            .links()
+            .into_iter()
+            .map(|l| {
+                serde_json::json!({
+                    "peer": l.peer.to_string(),
+                    "relayed": l.relayed,
+                    "rtt": l.rtt_ms,
+                })
+            })
+            .collect();
+        serde_json::Value::from(links).to_string()
+    }
+
+    /// Resolves once a relay is connected. Until then [`Peer::ticket`] has no
+    /// relay address, and browsers cannot dial it.
+    pub fn online(&self) -> js_sys::Promise {
+        let endpoint = self.router.endpoint().clone();
+        wasm_bindgen_futures::future_to_promise(async move {
+            endpoint.online().await;
+            Ok(JsValue::UNDEFINED)
+        })
     }
 
     /// Broadcasts short-lived state, such as a cursor, to the other peers.

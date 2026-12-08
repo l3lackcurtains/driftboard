@@ -148,3 +148,24 @@ proptest! {
         prop_assert_eq!(b.elements().unwrap(), c.elements().unwrap());
     }
 }
+
+/// The editor compares what comes back with what it wrote, so decimals must
+/// survive exactly, including inside arrays.
+#[test]
+fn decimals_come_back_exactly() {
+    let points: Vec<[f64; 2]> = (1..2000)
+        .map(|i| {
+            [
+                (300.0 + f64::from(i) * 8.3) - 300.0,
+                (f64::from(i) / 6.0).sin() * 120.0,
+            ]
+        })
+        .collect();
+    let element = serde_json::json!({ "points": points });
+    let mut board = driftboard_core::Board::new().unwrap();
+    board.upsert("a", element.as_object().unwrap()).unwrap();
+    let read = board.element("a").unwrap().unwrap();
+    let back: Vec<[f64; 2]> = serde_json::from_value(read["points"].clone()).unwrap();
+    let changed = points.iter().zip(&back).filter(|(a, b)| a != b).count();
+    assert_eq!(changed, 0, "{changed} of {} points altered", points.len());
+}

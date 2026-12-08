@@ -13,7 +13,7 @@ Status: all components below are built.
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[web: Solid + Konva] <-->|postMessage| W
+    UI[web: React + Excalidraw] <-->|postMessage| W
     subgraph W[Web Worker]
       WASM[wasm] --> NET1[net] --> C1[core]
     end
@@ -34,7 +34,7 @@ flowchart LR
 | `packages/net` | Sync protocol: framing, authentication, sessions, tickets | Streams given to it |
 | `packages/wasm` | JS bindings, iroh endpoint in the browser | Network |
 | `apps/node` | Always-on peer so boards stay available | Network, disk |
-| `web` | Konva drawing tools, Solid toolbar, persistence (Dexie) | DOM, IndexedDB |
+| `web` | Excalidraw editor, bridge to the document, persistence (Dexie) | DOM, IndexedDB |
 
 `core` performs no I/O so the same code runs on both targets and can be tested without a network.
 
@@ -56,7 +56,7 @@ Peers connect in a star around the **host**: the peer named in the share link. T
 changes between the others. A browser tab that creates a board hosts it; `node` hosts one
 permanently. While the host is away, others keep editing locally but do not see each other.
 
-Only one tab per browser uses the stored identity and writes to IndexedDB; further tabs join as
+Each board has its own stored peer identity. Only one tab per board uses it and writes to IndexedDB; further tabs join as
 ordinary peers.
 
 ## Connectivity
@@ -84,7 +84,24 @@ flowchart LR
 Development uses the public n0 relays. A self-hosted relay is planned. The node container needs
 outbound UDP; host networking improves direct connections.
 
+## Board list
+
+The `info` table in IndexedDB holds each board's link, name, preview and date, written by the page.
+The document itself is written only by the worker. Deleting a board removes both, from this browser
+only; other peers keep their copies.
+
 ## Offline
 
 A service worker precaches the whole app, including the WebAssembly module, and the board is read
 from IndexedDB. A board created while offline has no relay in its link until it is reopened online.
+
+## Network panel
+
+Click the connection status. It lists each sync connection with its route (relay or direct) and
+round-trip time, read from iroh's selected path. Peers heard only through presence are shown as
+reached through the creator, since sync is a star.
+
+## Unreachable creator
+
+A joiner who cannot reach the creator can start a new board from its saved copy. It has a new key
+and link; the old board is left as it was.

@@ -1,31 +1,37 @@
-export type ShapeType = "rect" | "ellipse" | "arrow" | "draw" | "text";
+/** One drawing element as stored in the shared document. */
+export type Fields = Record<string, unknown>;
 
-export interface Shape {
-  type: ShapeType;
+export type Change = [id: string, fields: Fields];
+
+/** Short-lived state shared with other peers. Never stored. */
+export interface Presence {
   x: number;
   y: number;
-  width: number;
-  height: number;
-  /** `[x, y]` pairs relative to the origin, for arrows and freehand strokes. */
-  points?: [number, number][];
-  color: string;
-  text?: string;
-  /** Z-order; equal values are ordered by shape id. */
-  index: string;
-  isDeleted: boolean;
+  name: string;
+  down: boolean;
+  selected: string[];
 }
 
-export type Change = [id: string, fields: Partial<Shape>];
+export interface Link {
+  peer: string;
+  relayed: boolean;
+  rtt: number;
+}
 
 export type ToWorker =
-  | { type: "open"; ticket: string | null }
+  /** `copy` seeds a new board with the saved content of another. */
+  | { type: "open"; ticket: string | null; copy?: string }
   | { type: "upsert"; seq: number; changes: Change[] }
-  | { type: "cursor"; x: number; y: number };
+  | { type: "presence"; state: Presence };
 
 export type FromWorker =
   | { type: "ready"; ticket: string; host: boolean }
   /** `seq` is the last local batch included in this snapshot. */
-  | { type: "board"; seq: number; shapes: Record<string, Shape> }
+  | { type: "board"; seq: number; elements: Record<string, Fields> }
   | { type: "peers"; count: number }
-  | { type: "cursor"; peer: string; x: number; y: number }
+  | { type: "network"; id: string; links: Link[] }
+  | { type: "presence"; peer: string; state: Presence }
   | { type: "error"; message: string };
+
+/** Tickets are `peer|relay|key`. A browser can only be dialled through a relay. */
+export const hasRelay = (ticket: string) => !!ticket.split("|")[1];

@@ -5,17 +5,17 @@ Implemented in `packages/core`.
 ```mermaid
 classDiagram
   class Root { elements: Map }
-  class Shape {
+  class Element {
     id (map key)
-    type: rect | ellipse | arrow | draw | text
-    x, y, width, height: number
-    color: string
-    index: string
+    type: rectangle | diamond | ellipse | arrow | line | freedraw | text | frame
+    x, y, width, height, angle, opacity: number
+    strokeColor, backgroundColor, index: string
     isDeleted: bool
     text: Text
-    points: bytes (JSON)
+    points, boundElements: bytes (JSON)
+    other Excalidraw fields
   }
-  Root "1" --> "*" Shape
+  Root "1" --> "*" Element
 ```
 
 ## Merge rules
@@ -38,9 +38,9 @@ classDiagram
 
 ## Known limits
 
-- History grows with every change. Shapes are written once, on pointer release; text on each key.
+- History grows with every change. A drag writes every 60 ms, not only on release.
 - Text typed in the same box at the same instant as a remote edit can lose the remote characters,
   because the editor sends its whole string.
-- `index` is the creation time, so equal values are possible; shapes sort by `(index, id)`. There
-  is no reordering yet.
+- `version`, `versionNonce` and `updated` are not synced; each peer keeps its own.
+- Images are disabled: their bytes are not synced yet.
 - The format is not yet stable and has no migration path.

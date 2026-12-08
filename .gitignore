@@ -7,5 +7,6 @@ pkg/
 .env.*
 *.log
 apps/web/src/pkg/
+apps/web/public/fonts/
 .moon/cache/
 .moon/docker/

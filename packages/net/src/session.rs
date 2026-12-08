@@ -53,7 +53,10 @@ where
     .await
     .map_err(|_| Error::Auth)??;
 
-    let _peer = board.join();
+    let _peer = board.join(match role {
+        Role::Dialer => ids.1,
+        Role::Acceptor => ids.0,
+    });
     let state = Mutex::new(SyncState::new());
     let lock = || state.lock().unwrap_or_else(|e| e.into_inner());
     let mut changes = board.subscribe();

@@ -21,7 +21,7 @@ on one network connect when no relay or address lookup is reachable. Browser lin
 | Channel | Carries | Persisted |
 |---|---|---|
 | ALPN `driftboard/sync/1`, one long-lived bidirectional stream per peer | Automerge sync messages | Yes |
-| `iroh-gossip` topic | Cursors, selections, in-progress drags, peer discovery | No |
+| `iroh-gossip` topic | Cursors, names, selections | No |
 
 ## Framing
 
@@ -61,8 +61,13 @@ stateDiagram-v2
 
 Topic: the board id. Each message is `24-byte nonce || XChaCha20-Poly1305(sender id || data)` under
 `derive_key("driftboard presence v1", board_key)`. Data is at most 1 KiB; in the browser it is
-`{"x":..,"y":..}`, sent at most every 50 ms while the pointer moves and every 3 s while it rests.
+`{"x","y","name","down","selected"}`, sent at most every 50 ms while the pointer moves and every 3 s while it rests.
 Receivers drop a cursor after 8 s of silence.
 
 Joiners bootstrap from the host. The sender id inside a message is only as trustworthy as the set of
 people holding the board key.
+
+## Liveness
+
+Keep-alives every 4 s; a connection silent for 12 s is closed, so a peer that vanishes without a
+goodbye stops being counted.

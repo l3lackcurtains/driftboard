@@ -1,5 +1,6 @@
-import { boardId, db, identity } from "./db";
-import type { FromWorker, ToWorker } from "./messages";
+import { boardId, db } from "./db";
+import { hasRelay } from "./messages";
+import type { FromWorker, Presence, ToWorker } from "./messages";
 import init, { Peer } from "./pkg/driftboard_wasm.js";
 
 const send = (message: FromWorker) => postMessage(message);
@@ -13,12 +14,12 @@ let ready: Promise<void>;
 let seq = 0;
 
 /**
- * Only one tab per browser may use the stored identity and write storage.
- * Other tabs get a throwaway identity and sync like any other peer.
+ * Only one tab per board may use its stored identity and write its storage.
+ * Other tabs on the same board get a throwaway identity and sync like any peer.
  */
-function claimPrimary(): Promise<boolean> {
+function claim(id: string): Promise<boolean> {
   return new Promise((resolve) => {
-    void navigator.locks.request("driftboard-primary", { ifAvailable: true }, (lock) => {
+    void navigator.locks.request(`driftboard:${id}`, { ifAvailable: true }, (lock) => {
       resolve(lock !== null);
       // Hold the lock for the life of the worker.
       return lock ? new Promise<never>(() => {}) : undefined;
@@ -26,29 +27,70 @@ function claimPrimary(): Promise<boolean> {
   });
 }
 
-async function open(ticket: string | null) {
-  await init();
-  const primary = await claimPrimary();
-  const secret = primary ? await identity() : crypto.getRandomValues(new Uint8Array(32));
-  const stored = ticket ? await db.boards.get(await boardId(ticket)) : undefined;
+/** Runs `task` at most once per `ms`, covering every call made in between. */
+function throttle(ms: number, task: () => void) {
+  let waiting = false;
+  return () => {
+    if (waiting) return;
+    waiting = true;
+    setTimeout(() => {
+      waiting = false;
+      task();
+    }, ms);
+  };
+}
 
-  peer = await Peer.open(ticket, secret, stored?.data);
+/** Validates another peer's message. */
+function parsePresence(json: string): Presence | null {
+  const { x, y, name, down, selected } = JSON.parse(json);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return {
+    x,
+    y,
+    name: String(name ?? "").slice(0, 40),
+    down: down === true,
+    selected: Array.isArray(selected) ? selected.filter((id) => typeof id === "string") : [],
+  };
+}
+
+async function open(ticket: string | null, copy?: string) {
+  await init();
+  const known = ticket ? await boardId(ticket) : null;
+  let primary = known ? await claim(known) : true;
+  const stored = known ? await db.boards.get(known) : undefined;
+  const secret = (primary && stored?.secret) || crypto.getRandomValues(new Uint8Array(32));
+
+  const seed = !known && copy ? (await db.boards.get(copy))?.data : stored?.data;
+
+  peer = await Peer.open(ticket, secret, seed);
   const link = peer.ticket();
   const id = await boardId(link);
+  if (!known) primary = await claim(id);
   send({ type: "ready", ticket: link, host: peer.is_host() });
+  // On a slow network the relay connects later; then the link becomes usable.
+  if (peer.is_host() && !hasRelay(link)) {
+    void peer.online().then(() => send({ type: "ready", ticket: peer.ticket(), host: true }));
+  }
 
-  const publish = () => send({ type: "board", seq, shapes: JSON.parse(peer.elements()) });
+  const publish = () => send({ type: "board", seq, elements: JSON.parse(peer.elements()) });
   const save = async () => {
-    if (primary) await db.boards.put({ id, data: peer.save() });
+    if (primary) await db.boards.put({ id, data: peer.save(), secret });
   };
 
+  // A stroke produces many changes; redrawing and saving each one is too slow.
+  const publishSoon = throttle(50, publish);
+  const saveSoon = throttle(500, () => void save().catch(fail));
   const changes = peer.changes();
   void (async () => {
     while (await changes.next()) {
-      publish();
-      await save().catch(fail);
+      publishSoon();
+      saveSoon();
     }
   })();
+
+  const report = () => send({ type: "network", id: peer.id(), links: JSON.parse(peer.links()) });
+  report();
+  setInterval(report, 2000);
 
   const peers = peer.peers();
   void (async () => {
@@ -62,8 +104,8 @@ async function open(ticket: string | null) {
     for (let m = await presence.next(); m !== undefined; m = await presence.next()) {
       try {
         const [from, data] = JSON.parse(m) as [string, string];
-        const { x, y } = JSON.parse(data);
-        if (Number.isFinite(x) && Number.isFinite(y)) send({ type: "cursor", peer: from, x, y });
+        const state = parsePresence(data);
+        if (state) send({ type: "presence", peer: from, state });
       } catch {
         // Ignore a peer's malformed message.
       }
@@ -88,11 +130,11 @@ async function keepSynced() {
 
 onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   try {
-    if (data.type === "open") ready = open(data.ticket);
+    if (data.type === "open") ready = open(data.ticket, data.copy);
     await ready;
-    if (data.type === "cursor") {
+    if (data.type === "presence") {
       // Presence is best effort.
-      await peer.send_presence(JSON.stringify({ x: data.x, y: data.y })).catch(() => {});
+      await peer.send_presence(JSON.stringify(data.state)).catch(() => {});
     }
     if (data.type === "upsert") {
       seq = data.seq;

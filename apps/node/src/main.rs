@@ -3,6 +3,7 @@ use std::{path::PathBuf, time::Duration};
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use driftboard_core::{ChangeHash, Element};
+use driftboard_net::transport_config;
 use driftboard_net::{
     ALPN, BoardKey, GOSSIP_ALPN, Gossip, SharedBoard, SyncProtocol, Ticket, connect, join_presence,
 };
@@ -67,6 +68,7 @@ async fn run(store: Store, board: SharedBoard, join: Option<Ticket>, once: bool)
     let key = store.board_key(join.as_ref().map(|t| &t.key))?;
     let endpoint = Endpoint::builder(presets::N0)
         .secret_key(store.node_key()?)
+        .transport_config(transport_config())
         .bind()
         .await?;
     // Taken before accepting peers, so no early change goes unsaved.
@@ -114,10 +116,19 @@ async fn network(
     once: bool,
 ) -> Result<()> {
     let Some(ticket) = join else {
-        println!(
-            "ticket (secret): {}",
-            Ticket::new(&endpoint.addr(), key.clone())
-        );
+        let print = || {
+            println!(
+                "ticket (secret): {}",
+                Ticket::new(&endpoint.addr(), key.clone())
+            );
+        };
+        print();
+        // Browsers can only dial through a relay, which may connect late.
+        if endpoint.addr().relay_urls().next().is_none() {
+            endpoint.online().await;
+            println!("relay connected; browsers need this ticket:");
+            print();
+        }
         return std::future::pending().await;
     };
 
