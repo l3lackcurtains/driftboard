@@ -1,0 +1,28 @@
+# Needs clang on PATH and wasm-bindgen-cli matching the version in Cargo.toml.
+language: 'rust'
+dependsOn: ['core', 'net']
+
+fileGroups:
+  rust:
+    - '/Cargo.toml'
+    - '/Cargo.lock'
+    - '/packages/core/**/*'
+    - '/packages/net/**/*'
+    - '/packages/wasm/**/*'
+
+tasks:
+  lint:
+    command: 'cargo clippy -p driftboard-wasm --target wasm32-unknown-unknown -- -D warnings'
+    inputs: ['@group(rust)']
+  compile:
+    command: 'cargo build -p driftboard-wasm --target wasm32-unknown-unknown --release'
+    inputs: ['@group(rust)']
+  build:
+    command: >-
+      wasm-bindgen --target web --out-dir apps/web/src/pkg
+      target/wasm32-unknown-unknown/release/driftboard_wasm.wasm
+    deps: ['compile']
+    inputs: ['@group(rust)']
+    outputs: ['/apps/web/src/pkg']
+    options:
+      runFromWorkspaceRoot: true

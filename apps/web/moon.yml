@@ -1,0 +1,24 @@
+language: 'typescript'
+layer: 'application'
+dependsOn: ['wasm']
+
+fileGroups:
+  app: ['src/**/*', 'index.html', 'package.json', 'tsconfig.json', 'vite.config.ts']
+
+tasks:
+  dev:
+    command: 'pnpm exec vite'
+    deps: ['wasm:build']
+    preset: 'server'
+  typecheck:
+    command: 'pnpm exec tsc --noEmit'
+    deps: ['wasm:build']
+    inputs: ['@group(app)']
+  test:
+    command: 'pnpm exec vitest run'
+    inputs: ['@group(app)']
+  build:
+    command: 'pnpm exec vite build'
+    deps: ['typecheck']
+    inputs: ['@group(app)']
+    outputs: ['dist']

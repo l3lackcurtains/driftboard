@@ -1,19 +1,21 @@
 # Data model
 
-Implemented in `crates/core`.
+Implemented in `packages/core`.
 
 ```mermaid
 classDiagram
   class Root { elements: Map }
-  class Element {
+  class Shape {
     id (map key)
-    x, y, width, height: scalar
-    isDeleted: bool
+    type: rect | ellipse | arrow | draw | text
+    x, y, width, height: number
+    color: string
     index: string
-    text, originalText: Text
-    points, groupIds, boundElements: bytes (JSON)
+    isDeleted: bool
+    text: Text
+    points: bytes (JSON)
   }
-  Root "1" --> "*" Element
+  Root "1" --> "*" Shape
 ```
 
 ## Merge rules
@@ -36,8 +38,9 @@ classDiagram
 
 ## Known limits
 
-- History grows with every change. The bridge must batch drag updates.
-- Arrow bindings can reference a deleted element after a merge; the UI repairs them on load
-  (`restoreElements`).
-- Equal fractional `index` values are possible; sort by `(index, id)`.
+- History grows with every change. Shapes are written once, on pointer release; text on each key.
+- Text typed in the same box at the same instant as a remote edit can lose the remote characters,
+  because the editor sends its whole string.
+- `index` is the creation time, so equal values are possible; shapes sort by `(index, id)`. There
+  is no reordering yet.
 - The format is not yet stable and has no migration path.

@@ -1,0 +1,6 @@
+language: 'rust'
+
+tasks:
+  format:
+    command: 'cargo fmt --all --check'
+    inputs: ['/apps/**/*.rs', '/packages/**/*.rs']

@@ -1,7 +1,6 @@
 # Architecture
 
-Status: `core`, `net`, `node` and `wasm` are built. `web` is designed, not built, and nothing is
-saved in the browser yet.
+Status: all components below are built.
 
 ## Goals
 
@@ -14,9 +13,9 @@ saved in the browser yet.
 ```mermaid
 flowchart LR
   subgraph Browser
-    UI[web: React + Excalidraw] <-->|postMessage| W
+    UI[web: Solid + Konva] <-->|postMessage| W
     subgraph W[Web Worker]
-      WASM[wasm] --> C1[core]
+      WASM[wasm] --> NET1[net] --> C1[core]
     end
     W <--> IDB[(IndexedDB)]
   end
@@ -31,13 +30,34 @@ flowchart LR
 
 | Component | Responsibility | I/O |
 |---|---|---|
-| `crates/core` | Document schema, merge, sync messages | None |
-| `crates/net` | Sync protocol: framing, authentication, sessions, tickets | Streams given to it |
-| `crates/wasm` | JS bindings, iroh endpoint in the browser | Network |
-| `crates/node` | Always-on peer so boards stay available | Network, disk |
-| `web` | Drawing UI, Excalidraw bridge, persistence | DOM, IndexedDB |
+| `packages/core` | Document schema, merge, sync messages | None |
+| `packages/net` | Sync protocol: framing, authentication, sessions, tickets | Streams given to it |
+| `packages/wasm` | JS bindings, iroh endpoint in the browser | Network |
+| `apps/node` | Always-on peer so boards stay available | Network, disk |
+| `web` | Konva drawing tools, Solid toolbar, persistence (Dexie) | DOM, IndexedDB |
 
 `core` performs no I/O so the same code runs on both targets and can be tested without a network.
+
+## Repository
+
+A moon workspace. Cargo manages the Rust crates, pnpm the web app, moon orders tasks across both.
+
+```mermaid
+flowchart LR
+  core --> net
+  net --> node
+  net --> wasm
+  wasm -->|generated bindings| web
+```
+
+## Hosting
+
+Peers connect in a star around the **host**: the peer named in the share link. The host forwards
+changes between the others. A browser tab that creates a board hosts it; `node` hosts one
+permanently. While the host is away, others keep editing locally but do not see each other.
+
+Only one tab per browser uses the stored identity and writes to IndexedDB; further tabs join as
+ordinary peers.
 
 ## Connectivity
 
@@ -63,3 +83,8 @@ flowchart LR
 
 Development uses the public n0 relays. A self-hosted relay is planned. The node container needs
 outbound UDP; host networking improves direct connections.
+
+## Offline
+
+A service worker precaches the whole app, including the WebAssembly module, and the board is read
+from IndexedDB. A board created while offline has no relay in its link until it is reopened online.

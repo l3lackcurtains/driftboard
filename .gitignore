@@ -6,3 +6,6 @@ pkg/
 .env
 .env.*
 *.log
+apps/web/src/pkg/
+.moon/cache/
+.moon/docker/

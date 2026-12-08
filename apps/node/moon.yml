@@ -1,0 +1,25 @@
+language: 'rust'
+layer: 'application'
+dependsOn: ['core', 'net']
+
+fileGroups:
+  rust:
+    - '/Cargo.toml'
+    - '/Cargo.lock'
+    - '/packages/core/**/*'
+    - '/packages/net/**/*'
+    - '/apps/node/**/*'
+
+tasks:
+  lint:
+    command: 'cargo clippy -p driftboard-node --all-targets -- -D warnings'
+    inputs: ['@group(rust)']
+  test:
+    command: 'cargo test -p driftboard-node'
+    inputs: ['@group(rust)']
+  build:
+    command: 'cargo build -p driftboard-node --release'
+    inputs: ['@group(rust)']
+  serve:
+    command: 'cargo run -p driftboard-node -- serve'
+    preset: 'server'

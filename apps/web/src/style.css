@@ -1,0 +1,17 @@
+:root { font: 13px system-ui, sans-serif; color: #1e1e1e; }
+body { margin: 0; overflow: hidden; background: #fff; }
+.stage { position: fixed; inset: 0; touch-action: none; }
+.bar, .share {
+  position: fixed; display: flex; gap: 4px; align-items: center; padding: 6px;
+  background: #fff; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 2px 8px #0001;
+}
+.bar { top: 12px; left: 12px; flex-wrap: wrap; max-width: calc(100vw - 36px); }
+.share { bottom: 12px; right: 12px; gap: 10px; }
+button { font: inherit; padding: 5px 9px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+button:hover { background: #f0f0f0; }
+button[aria-pressed="true"] { background: #e0dfff; }
+button:disabled { opacity: 0.4; cursor: default; }
+.editor {
+  position: absolute; z-index: 1; margin: 0; padding: 0; border: 1px dashed #888; outline: none;
+  background: transparent; font-family: Arial, sans-serif; line-height: 1; min-width: 12em; min-height: 3em;
+}

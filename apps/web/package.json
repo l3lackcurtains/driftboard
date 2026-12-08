@@ -1,0 +1,26 @@
+{
+  "name": "driftboard-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@solidjs/web": "^2",
+    "dexie": "^4.4.7",
+    "konva": "^10.13.0",
+    "perfect-freehand": "^1.2.3",
+    "solid-js": "^2"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3",
+    "typescript": "^7.0.2",
+    "vite": "^8",
+    "vite-plugin-pwa": "^2",
+    "vitest": "^5.1.2"
+  }
+}

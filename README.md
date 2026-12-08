@@ -2,9 +2,10 @@
 
 Local-first, peer-to-peer collaborative whiteboard. Edit offline; changes merge when peers reconnect.
 
-Rust · [iroh](https://iroh.computer) · [Automerge](https://automerge.org) · WebAssembly · [Excalidraw](https://excalidraw.com) UI
+Rust · [iroh](https://iroh.computer) · [Automerge](https://automerge.org) · WebAssembly · [Solid](https://solidjs.com) · [Konva](https://konvajs.org)
 
-> Early development. `core`, `net`, the native `node` and the browser module work; there is no drawing UI yet. See the [roadmap](docs/roadmap.md).
+> Early development. Drawing, sharing, sync, live cursors, offline use and PNG export work.
+> No images or self-hosted relay yet. See the [roadmap](docs/roadmap.md).
 
 ## Documentation
 
@@ -29,24 +30,45 @@ cargo run -p driftboard-node -- --data b show
 
 The ticket contains the board key. Treat it as a password.
 
-## Browser peer demo
+## Setup
 
-Needs `clang` and `cargo install wasm-bindgen-cli --version 0.2.130 --locked`.
+Needs stable Rust with the `wasm32-unknown-unknown` target, `clang` on `PATH`, Node, pnpm and
+`cargo install wasm-bindgen-cli --version 0.2.130 --locked`.
 
 ```sh
-cargo build -p driftboard-wasm --target wasm32-unknown-unknown --release
-wasm-bindgen --target web --out-dir crates/wasm/demo/pkg target/wasm32-unknown-unknown/release/driftboard_wasm.wasm
-python -m http.server 8765 --bind 127.0.0.1 --directory crates/wasm/demo
+pnpm install
 ```
 
-With `serve` running, open `http://127.0.0.1:8765/#<ticket>`.
+The repository is a [moon](https://moonrepo.dev) workspace. moon uses the toolchains already
+installed; it downloads none.
+
+## Run
+
+```sh
+pnpm moon run web:dev      # builds the Rust module, then starts the app
+```
+
+Opening the app creates a board. **Copy link** shares it; anyone with the link can edit. The
+creator's tab hosts the board, so keep it open (or host with `node`) for others to connect.
+
+## Layout
+
+```
+apps/       node (native peer), web (browser app)
+packages/   core, net, wasm (Rust libraries)
+docs/       design documents
+```
 
 ## Develop
 
-Requires stable Rust. WebAssembly builds also need the `wasm32-unknown-unknown` target and `clang`.
-
 ```sh
-cargo test
-cargo clippy --all-targets -- -D warnings
-cargo build -p driftboard-core --target wasm32-unknown-unknown
+pnpm moon run :format :lint :test web:build
 ```
+
+| Project | Path | Tasks |
+|---|---|---|
+| `core` | `packages/core` | `lint`, `test` |
+| `net` | `packages/net` | `lint`, `test` |
+| `node` | `apps/node` | `lint`, `test`, `build`, `serve` |
+| `wasm` | `packages/wasm` | `lint`, `build` |
+| `web` | `apps/web` | `dev`, `typecheck`, `test`, `build` |

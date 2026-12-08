@@ -1,7 +1,6 @@
 # Workflows
 
-Status: connect, authenticate, sync and reconnect work between native peers and from a browser
-worker to a node. UI steps and browser persistence are designed, not built.
+Status: built.
 
 ## Create and join
 
@@ -30,14 +29,13 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-  participant E as Excalidraw
-  participant Br as Bridge
+  participant C as Canvas (Konva)
+  participant D as Doc
   participant W as Worker (core)
   participant P as Peers
-  E->>Br: onChange(elements)
-  Br->>Br: Keep elements whose version increased
-  Br->>W: Batched upserts
-  W->>W: Write changed fields, persist
+  C->>D: Changed fields of one shape
+  D->>W: upsert with sequence number
+  W->>W: Merge, save to IndexedDB
   W->>P: SYNC
 ```
 
@@ -47,14 +45,16 @@ sequenceDiagram
 sequenceDiagram
   participant P as Peer
   participant W as Worker (core)
-  participant Br as Bridge
-  participant E as Excalidraw
+  participant D as Doc
+  participant C as Canvas (Konva)
   P->>W: SYNC
-  W->>W: Merge, persist
-  W->>Br: Changed elements
-  Br->>Br: Repair bindings, record versions (no echo)
-  Br->>E: updateScene(captureUpdate: NEVER)
+  W->>W: Merge, save to IndexedDB
+  W->>D: Snapshot with last local sequence number
+  D->>D: Drop if older than local writes
+  D->>C: Render
 ```
+
+Undo reverts only this user's own latest change, as a new edit.
 
 ## Offline and reconnect
 

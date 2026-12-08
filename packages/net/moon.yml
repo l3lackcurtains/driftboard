@@ -1,0 +1,13 @@
+language: 'rust'
+dependsOn: ['core']
+
+fileGroups:
+  rust: ['/Cargo.toml', '/Cargo.lock', '/packages/core/**/*', '/packages/net/**/*']
+
+tasks:
+  lint:
+    command: 'cargo clippy -p driftboard-net --all-targets -- -D warnings'
+    inputs: ['@group(rust)']
+  test:
+    command: 'cargo test -p driftboard-net'
+    inputs: ['@group(rust)']

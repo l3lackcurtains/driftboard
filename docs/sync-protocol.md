@@ -1,7 +1,6 @@
 # Sync protocol
 
-Status: the sync stream, handshake and tickets are built (`crates/net`). Gossip presence and the
-browser share link are designed, not built.
+Status: built.
 
 ## Identity
 
@@ -11,7 +10,7 @@ browser share link are designed, not built.
 | Board id / gossip topic | BLAKE3 `derive_key("driftboard topic v1", board_key)` |
 | Peer id | iroh Ed25519 public key |
 
-Share link: `https://<host>/#<peer id>|<relay url>|<board key>`. The fragment is never sent to the
+Share link: `https://<host>/#<peer id>|<relay url>|<board key>` (URL-encoded). The fragment is never sent to the
 web server.
 
 Native ticket: `<peer id>|<relay url>|<board key>[|<ip:port>,...]`. The direct addresses let peers
@@ -57,3 +56,13 @@ stateDiagram-v2
   Idle --> Closed: connection lost
   Closed --> Connecting: retry with backoff
 ```
+
+## Presence
+
+Topic: the board id. Each message is `24-byte nonce || XChaCha20-Poly1305(sender id || data)` under
+`derive_key("driftboard presence v1", board_key)`. Data is at most 1 KiB; in the browser it is
+`{"x":..,"y":..}`, sent at most every 50 ms while the pointer moves and every 3 s while it rests.
+Receivers drop a cursor after 8 s of silence.
+
+Joiners bootstrap from the host. The sender id inside a message is only as trustworthy as the set of
+people holding the board key.
