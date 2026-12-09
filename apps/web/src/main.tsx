@@ -5,5 +5,5 @@ import { App } from "./App";
 import "./style.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
-// Reloads the page as soon as a new version has been cached.
-registerSW({ immediate: true });
+// Reloads the page as soon as a new version has been cached. The desktop app ships its own files.
+if (!("__TAURI_INTERNALS__" in window)) registerSW({ immediate: true });

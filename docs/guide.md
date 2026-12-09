@@ -254,9 +254,10 @@ Tests that explain behaviour: `packages/core/tests/convergence.rs`,
 
 ## 12. Current limits
 
-- Images are switched off; their bytes are not synced yet.
+- Images up to 8 MiB (encrypted) need a reachable Blossom server; without one they stay local and the
+  status button says how many are not uploaded. Servers can delete blobs.
 - One host per board; no view-only links; no way to revoke a link.
 - History grows with every change.
-- A first sync larger than 8 MiB fails.
+- A first sync larger than 64 MiB fails.
 - A node stores the board unencrypted.
 - Not audited. See [security](security.md).

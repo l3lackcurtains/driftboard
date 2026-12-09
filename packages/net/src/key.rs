@@ -5,6 +5,8 @@ use iroh::EndpointId;
 pub struct BoardKey([u8; 32]);
 
 impl std::fmt::Debug for BoardKey {
+    // Never print the key bytes: Debug output ends up in logs, panic messages and
+    // test failure output, any of which would leak the board's only secret.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("BoardKey(..)")
     }

@@ -5,7 +5,10 @@ Local-first, peer-to-peer collaborative whiteboard. Edit offline; changes merge 
 Rust · [iroh](https://iroh.computer) · [Automerge](https://automerge.org) · WebAssembly · React · [Excalidraw](https://excalidraw.com)
 
 > Early development. Drawing, sharing, sync, live cursors with names, a list of saved boards, a network panel, offline use and PNG/SVG export work.
-> No images or self-hosted relay yet. See the [roadmap](docs/roadmap.md).
+> Images use public Blossom servers by default (see [Images](#images)). See the [roadmap](docs/roadmap.md).
+
+[![CI](https://github.com/l3lackcurtains/driftboard/actions/workflows/ci.yml/badge.svg)](https://github.com/l3lackcurtains/driftboard/actions/workflows/ci.yml)
+License: MIT OR Apache-2.0
 
 ## Documentation
 
@@ -19,6 +22,8 @@ Rust · [iroh](https://iroh.computer) · [Automerge](https://automerge.org) · W
 | [Security](docs/security.md) | Threat model and limits |
 | [Decisions](docs/decisions.md) | Why each technology was chosen |
 | [Roadmap](docs/roadmap.md) | Milestones and status |
+| [Distribution](docs/distribution.md) | Desktop app, Flatpak, releases, signing |
+| [Deploy on Dokploy](docs/deploy-dokploy.md) | Hosting the web app, optionally node/relay/Blossom |
 
 ## Try it
 
@@ -61,6 +66,40 @@ docker compose logs node   # shows `ticket (secret): ...`
 
 Open the web app with the ticket after `#` to use a board the node keeps available while every
 browser is closed. The ticket grants edit access, so treat the logs as secret.
+
+## Images
+
+Image bytes are encrypted in the browser and stored on [Blossom](https://github.com/hzrd149/blossom)
+servers; the board only records a hash. Public servers are built into the app
+(`apps/web/src/servers.ts`), so production needs no configuration. In development set
+`VITE_BLOSSOM=http://localhost:3000` (any Blossom server) to use a local one instead.
+
+## Self-hosted relay
+
+By default peers use n0's public relays. To use your own [iroh-relay](https://github.com/n0-computer/iroh/tree/main/iroh-relay)
+server (browsers need it behind HTTPS), give every peer its URL:
+
+```sh
+DRIFTBOARD_RELAY=https://relay.example.com ...     # node (or --relay)
+VITE_RELAY=https://relay.example.com pnpm moon run web:build
+```
+
+Tickets carry the relay they were made with, so all peers of a board must agree.
+
+## Desktop app
+
+A [Tauri](https://tauri.app) shell lives in `apps/desktop` (`pnpm moon run desktop:build`). See
+[Distribution](docs/distribution.md).
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). driftboard has not been
+audited; anyone with a board link can edit that board.
+
+## Licence
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Unless you state otherwise, contributions are dual licensed the same way.
 
 ## Layout
 

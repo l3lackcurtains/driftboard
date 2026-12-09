@@ -10,3 +10,7 @@ apps/web/src/pkg/
 apps/web/public/fonts/
 .moon/cache/
 .moon/docker/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/icons/source.png.bak
+.claude/plans/
+.claude/worktrees/

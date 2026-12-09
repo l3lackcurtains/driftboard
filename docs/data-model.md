@@ -42,5 +42,9 @@ classDiagram
 - Text typed in the same box at the same instant as a remote edit can lose the remote characters,
   because the editor sends its whole string.
 - `version`, `versionNonce` and `updated` are not synced; each peer keeps its own.
-- Images are disabled: their bytes are not synced yet.
+- Image shapes sync. Their bytes do not: the document holds a `file:<fileId>` entry with
+  `{type: "file", hash, mime, size}`, where `hash` is the sha256 of the encrypted bytes
+  (`iv || AES-256-GCM`, key from HKDF of the board key) stored on Blossom servers. Peers use only
+  their own configured servers, never addresses from the document. Peers older than this change
+  ignore both.
 - The format is not yet stable and has no migration path.

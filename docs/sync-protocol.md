@@ -25,9 +25,9 @@ on one network connect when no relay or address lookup is reachable. Browser lin
 
 ## Framing
 
-`u32` big-endian length, 1 byte type, payload. Frames over 8 MiB close the connection before any
+`u32` big-endian length, 1 byte type, payload. Frames over 64 MiB close the connection before any
 allocation, and unauthenticated frames over 64 bytes are refused. A board whose first sync message
-exceeds 8 MiB cannot currently be synced.
+exceeds 64 MiB cannot currently be synced.
 
 A node accepts 64 concurrent sessions. A caller has 10 seconds to open its stream and 10 more to
 authenticate.

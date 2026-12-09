@@ -1,0 +1,24 @@
+# Config for hzrd149/blossom-server, storing driftboard's encrypted images.
+# Check the option names against the server version you deploy.
+databasePath: data/sqlite.db
+dashboard:
+  enabled: false
+discovery:
+  nostr:
+    enabled: false
+  upstream:
+    enabled: false
+storage:
+  backend: local
+  local:
+    dir: ./data/blobs
+  # Images are encrypted, so the server sees opaque bytes of any "type".
+  rules:
+    - type: "*"
+      expiration: 5 years
+upload:
+  enabled: true
+  requireAuth: true
+list:
+  requireAuth: true
+  allowListOthers: false

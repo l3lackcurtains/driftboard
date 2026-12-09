@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The app window needs no native APIs: the web app does everything itself.",
+  "windows": ["main"],
+  "permissions": []
+}

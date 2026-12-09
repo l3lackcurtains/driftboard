@@ -1,0 +1,37 @@
+# Flatpak that repackages the release .deb. Good for a self-hosted repo or a bundle; Flathub
+# itself builds from source, which needs offline cargo and node sources (see docs/distribution.md).
+# If the app fails to start, run `ldd /app/bin/driftboard` inside the sandbox: Tauri may need libxdo.
+# Untested: build it with `flatpak-builder --user --install --force-clean build flatpak/org.driftboard.Driftboard.yml`.
+app-id: org.driftboard.Driftboard
+runtime: org.gnome.Platform
+# GNOME 47 is end of life. Use the newest stable runtime: `flatpak remote-ls flathub --runtime | grep org.gnome.Platform`.
+runtime-version: "49"
+sdk: org.gnome.Sdk
+command: driftboard
+finish-args:
+  - --share=network # peers, relays and image servers
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+modules:
+  - name: driftboard
+    buildsystem: simple
+    build-commands:
+      - ar -x driftboard.deb data.tar.gz
+      - tar -xzf data.tar.gz
+      - install -Dm755 usr/bin/driftboard /app/bin/driftboard
+      - install -Dm644 flatpak/org.driftboard.Driftboard.desktop /app/share/applications/org.driftboard.Driftboard.desktop
+      - install -Dm644 flatpak/org.driftboard.Driftboard.metainfo.xml /app/share/metainfo/org.driftboard.Driftboard.metainfo.xml
+      - install -Dm644 usr/share/icons/hicolor/128x128/apps/driftboard.png /app/share/icons/hicolor/128x128/apps/org.driftboard.Driftboard.png
+      - install -Dm644 usr/share/icons/hicolor/256x256@2/apps/driftboard.png /app/share/icons/hicolor/256x256@2/apps/org.driftboard.Driftboard.png
+    sources:
+      - type: file
+        # Replace with the release asset URL and its checksum for each version.
+        url: https://github.com/l3lackcurtains/driftboard/releases/download/v0.1.0/driftboard_0.1.0_amd64.deb
+        sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+        dest-filename: driftboard.deb
+      - type: dir
+        path: .
+        dest: flatpak
+        only-arches: [x86_64]

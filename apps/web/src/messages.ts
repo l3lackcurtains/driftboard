@@ -22,7 +22,9 @@ export type ToWorker =
   /** `copy` seeds a new board with the saved content of another. */
   | { type: "open"; ticket: string | null; copy?: string }
   | { type: "upsert"; seq: number; changes: Change[] }
-  | { type: "presence"; state: Presence };
+  | { type: "presence"; state: Presence }
+  /** The tab is closing: save now. */
+  | { type: "flush" };
 
 export type FromWorker =
   | { type: "ready"; ticket: string; host: boolean }

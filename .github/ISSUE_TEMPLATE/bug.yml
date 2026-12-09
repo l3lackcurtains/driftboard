@@ -1,0 +1,14 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened, description: What you did, what you expected, what you saw }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Version or commit }
+  - type: input
+    attributes: { label: Browser or OS }
+  - type: markdown
+    attributes:
+      value: Never paste a board link or ticket. It contains the secret key.
