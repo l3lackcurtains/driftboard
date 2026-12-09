@@ -18,7 +18,8 @@ type Collaborators = NonNullable<Parameters<Api["updateScene"]>[0]["collaborator
 (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/";
 
 /** Blossom servers that store encrypted images. Same-origin `/blossom` unless configured. */
-const servers = String(import.meta.env.VITE_BLOSSOM ?? "/blossom")
+// The desktop app has no server of its own to proxy through, so it must be configured.
+const servers = String(import.meta.env.VITE_BLOSSOM || ("__TAURI_INTERNALS__" in window ? "" : "/blossom"))
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
@@ -152,6 +153,8 @@ export function App() {
             waiting: setUnsent,
           });
           void files.current.resume();
+          // The first snapshot may have arrived before this existed.
+          if (snapshot.current) files.current.remote(snapshot.current.elements);
         });
         history.replaceState(null, "", `#${encodeURIComponent(data.ticket)}`);
         setRole(data.host ? "hosting" : "joined");

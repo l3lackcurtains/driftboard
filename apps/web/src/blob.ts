@@ -93,16 +93,43 @@ export async function upload(servers: string[], blob: Uint8Array<ArrayBuffer>): 
   return { hash, stored: results.filter((r) => r.status === "fulfilled").length };
 }
 
+/** The body, or null as soon as it passes `max` bytes, so a bad server cannot fill memory. */
+async function readCapped(response: Response, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  if (Number(response.headers.get("content-length") ?? 0) > max) return null;
+  if (!response.body) {
+    const all = new Uint8Array(await response.arrayBuffer());
+    return all.length <= max ? all : null;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
+}
+
 /** First server that has it, checked against the hash so a server cannot swap the content. */
 export async function download(servers: string[], hash: string): Promise<Uint8Array<ArrayBuffer>> {
   for (const server of servers) {
     try {
       const response = await fetch(`${base(server)}/${hash}`, { signal: AbortSignal.timeout(TIMEOUT) });
       if (!response.ok) continue;
-      const length = Number(response.headers.get("content-length") ?? 0);
-      if (length > MAX_BLOB) continue;
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.length <= MAX_BLOB && (await sha256(bytes)) === hash) return bytes;
+      const bytes = await readCapped(response, MAX_BLOB);
+      if (bytes && (await sha256(bytes)) === hash) return bytes;
     } catch {
       // Try the next server.
     }

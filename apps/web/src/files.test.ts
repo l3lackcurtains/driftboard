@@ -116,4 +116,48 @@ describe("FileSync", () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(b.shown).toEqual([]);
   });
+
+  it("does not retry faster than its backoff however often the editor reports the file", async () => {
+    const fetchMock = vi.fn(async () => Promise.reject(new Error("down")));
+    vi.stubGlobal("fetch", fetchMock);
+    const a = peer(memory(), { retryMs: 5000 });
+    for (let i = 0; i < 50; i++) {
+      a.sync.local({ img1: image });
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    expect(fetchMock.mock.calls.length).toBe(1);
+    a.sync.close();
+  });
+
+  it("shows images added here but not yet uploaded after a reload", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
+    const store = memory();
+    store.rows.set("b1/img1", { ...image, key: "b1/img1", board: "b1", uploaded: false });
+    const a = peer(store, { retryMs: 1000 });
+    await a.sync.resume();
+    expect(a.shown.map((f) => f.id)).toEqual(["img1"]);
+    a.sync.close();
+  });
+
+  it("fetches at most four images at a time", async () => {
+    let live = 0;
+    let most = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        live++;
+        most = Math.max(most, live);
+        await new Promise((r) => setTimeout(r, 10));
+        live--;
+        return new Response(null, { status: 404 });
+      }),
+    );
+    const a = peer(memory(), { retryMs: 10_000 });
+    const records: Record<string, Record<string, unknown>> = {};
+    for (let i = 0; i < 12; i++) records[`file:i${i}`] = { type: "file", hash: "b".repeat(64), mime: "image/png", size: 5 };
+    a.sync.remote(records as never);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(most).toBeLessThanOrEqual(4);
+    a.sync.close();
+  });
 });
