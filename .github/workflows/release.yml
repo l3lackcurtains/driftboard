@@ -17,7 +17,7 @@ jobs:
           - { name: driftboard-web, file: apps/web/Dockerfile }
           - { name: driftboard-node, file: apps/node/Dockerfile }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -46,7 +46,7 @@ jobs:
           - { os: macos-latest, args: "--target universal-apple-darwin" }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Linux libraries
         if: runner.os == 'Linux'
         run: |
