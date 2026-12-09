@@ -12,3 +12,5 @@ apps/web/public/fonts/
 .moon/docker/
 apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/icons/source.png.bak
+.claude/plans/
+.claude/worktrees/
