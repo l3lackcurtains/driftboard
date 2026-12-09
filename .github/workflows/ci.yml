@@ -4,6 +4,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -21,6 +24,9 @@ jobs:
           cache: pnpm
       # Must match the wasm-bindgen version in Cargo.lock.
       - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: apps/desktop/src-tauri/Cargo.toml
       - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
       - run: pnpm install --frozen-lockfile
       - run: pnpm moon run :format :lint :test web:build

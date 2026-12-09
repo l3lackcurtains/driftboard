@@ -1,9 +1,11 @@
 # Flatpak that repackages the release .deb. Good for a self-hosted repo or a bundle; Flathub
 # itself builds from source, which needs offline cargo and node sources (see docs/distribution.md).
+# If the app fails to start, run `ldd /app/bin/driftboard` inside the sandbox: Tauri may need libxdo.
 # Untested: build it with `flatpak-builder --user --install --force-clean build flatpak/org.driftboard.Driftboard.yml`.
 app-id: org.driftboard.Driftboard
 runtime: org.gnome.Platform
-runtime-version: "47"
+# GNOME 47 is end of life. Use the newest stable runtime: `flatpak remote-ls flathub --runtime | grep org.gnome.Platform`.
+runtime-version: "49"
 sdk: org.gnome.Sdk
 command: driftboard
 finish-args:
