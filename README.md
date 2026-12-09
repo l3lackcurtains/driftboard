@@ -16,11 +16,16 @@ License: MIT OR Apache-2.0
 > board list, a network panel, PNG/SVG export, and encrypted images all work. See the
 > [roadmap](docs/roadmap.md) for what's next.
 
-![Two peers drawing on the same board, one connected over a relay](docs/assets/collaborating.png)
+<table>
+<tr>
+<td><img src="docs/assets/p2p-diagram-peer-a.png" alt="Swift Fox's tab, drawing the P2P sync diagram"></td>
+<td><img src="docs/assets/p2p-diagram-peer-b.png" alt="Luna's tab, the same diagram arriving live"></td>
+</tr>
+</table>
 
-*Two browser tabs, two identities ("Swift Fox" hosting, "Luna" joined), live on the same board.
-The network panel (top right) shows the peer connected over the public relay with its round-trip
-time — no server in the middle holds the board's state.*
+*Two real browser tabs, two identities ("Swift Fox" and "Luna"), each showing "1 connected" — no
+app server in between. The diagram itself is the point: it was drawn live in Swift Fox's tab and
+is the same pixels, synced over Automerge, in Luna's.*
 
 ## Why
 
