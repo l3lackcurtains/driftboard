@@ -31,21 +31,7 @@ Most whiteboard apps need an account and a server that owns the data. driftboard
 
 ## How it works
 
-```mermaid
-flowchart TB
-    subgraph tab["Your device"]
-        direction TB
-        UI["Excalidraw editor\n(React, main thread)"]
-        subgraph worker["Web Worker"]
-            wasm["wasm bindings"] --> net["net: sync protocol"] --> core["core: CRDT document"]
-        end
-        UI <-->|postMessage| worker
-        worker <--> idb[("IndexedDB\ndocument, peer key")]
-    end
-    relay{{"iroh relay\n(public, zero-config)"}}
-    worker <-->|QUIC over\nWebSocket| relay
-    relay <--> others["Other peers:\nbrowsers, the node, desktop"]
-```
+![Two users connect through a public relay, then sync directly peer-to-peer when they can](docs/assets/how-it-works.png)
 
 A board is identified by a secret key embedded in its share link (the "ticket") — never written
 anywhere a server could read it. Opening a link spins up a peer identity in a Web Worker, which
