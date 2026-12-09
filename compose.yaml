@@ -1,4 +1,10 @@
-# An always-on peer. `docker compose logs node` shows the board's ticket.
+# Default: an always-on peer. `docker compose up -d --build node` then
+# `docker compose logs node` shows the board's ticket.
+#
+# `web` is the production stack (for Dokploy, or any Docker host behind a TLS-terminating
+# proxy): `docker compose up -d --build web`. Public relays and public Blossom servers are
+# built into the app (apps/web/src/servers.ts) — nothing to configure, no env vars needed.
+# Domains and certificates are set on the host (container port 8080 for web).
 services:
   node:
     build:
@@ -10,6 +16,19 @@ services:
     stop_signal: SIGINT
     volumes:
       - data:/data
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_RELAY: ${VITE_RELAY:-}
+        VITE_BLOSSOM: ${VITE_BLOSSOM:-}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, /var/cache/nginx]
+    security_opt: [no-new-privileges:true]
+    expose: ["8080"]
 
 volumes:
   data:

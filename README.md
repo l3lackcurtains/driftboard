@@ -120,7 +120,7 @@ creator's tab hosts the board, so keep it open (or host with `node`) for others 
 ## Always-on peer
 
 ```sh
-docker compose up -d --build
+docker compose up -d --build node
 docker compose logs node   # shows `ticket (secret): ...`
 ```
 
@@ -153,10 +153,9 @@ A [Tauri](https://tauri.app) shell lives in `apps/desktop` (`pnpm moon run deskt
 
 ## Deploying
 
-A production Docker Compose stack (`compose.prod.yaml`) defaults to the `web` service alone —
-public relays and public Blossom servers, no environment variables needed. See
-[Deploy on Dokploy](docs/deploy-dokploy.md) for that, plus how to self-host the relay, Blossom,
-or an always-on `node` instead.
+The `web` service in `compose.yaml` is the production stack — public relays and public Blossom
+servers, no environment variables needed. See [Deploy on Dokploy](docs/deploy-dokploy.md) for
+that, plus how to self-host the relay or run an always-on `node` alongside it.
 
 ## Why these technologies
 
