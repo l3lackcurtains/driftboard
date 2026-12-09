@@ -1,18 +1,28 @@
-<img src="docs/assets/logo.svg" width="72" height="72" alt="driftboard logo" align="left">
+<div align="center">
+
+<img src="docs/assets/logo.svg" width="88" height="88" alt="driftboard logo">
 
 # driftboard
 
-A collaborative whiteboard with no application server. Every participant keeps a full copy of
-the board, edits it directly — online or offline — and merges changes with everyone else's when
-they reconnect. Nobody's edits can be rejected by a server, because there is no server deciding
-outcomes: conflicts are resolved by the data structure itself.
-
-Rust · [iroh](https://iroh.computer) (P2P transport) · [Automerge](https://automerge.org) (CRDT) ·
-WebAssembly · React · [Excalidraw](https://excalidraw.com)
+**A collaborative whiteboard with no application server.**
 
 [![CI](https://github.com/l3lackcurtains/driftboard/actions/workflows/ci.yml/badge.svg)](https://github.com/l3lackcurtains/driftboard/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/tag/l3lackcurtains/driftboard?label=release)](https://github.com/l3lackcurtains/driftboard/releases)
-License: MIT OR Apache-2.0
+[![Licence](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence)
+
+[Download](https://github.com/l3lackcurtains/driftboard/releases) · [Documentation](docs/guide.md) · [Report Bug](https://github.com/l3lackcurtains/driftboard/issues) · [Request Feature](https://github.com/l3lackcurtains/driftboard/issues)
+
+</div>
+
+---
+
+Every participant keeps a full copy of the board, edits it directly — online or offline — and
+merges changes with everyone else's when they reconnect. Nobody's edits can be rejected by a
+server, because there is no server deciding outcomes: conflicts are resolved by the data
+structure itself.
+
+Rust · [iroh](https://iroh.computer) (P2P transport) · [Automerge](https://automerge.org) (CRDT) ·
+WebAssembly · React · [Excalidraw](https://excalidraw.com)
 
 > Early development, but usable: drawing, sharing, live sync, offline editing, named cursors, a
 > board list, a network panel, PNG/SVG export, and encrypted images all work. See the
