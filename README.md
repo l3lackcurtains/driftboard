@@ -5,7 +5,7 @@ Local-first, peer-to-peer collaborative whiteboard. Edit offline; changes merge 
 Rust · [iroh](https://iroh.computer) · [Automerge](https://automerge.org) · WebAssembly · React · [Excalidraw](https://excalidraw.com)
 
 > Early development. Drawing, sharing, sync, live cursors with names, a list of saved boards, a network panel, offline use and PNG/SVG export work.
-> Images need a Blossom server (see [Images](#images)). See the [roadmap](docs/roadmap.md).
+> Images use public Blossom servers by default (see [Images](#images)). See the [roadmap](docs/roadmap.md).
 
 [![CI](https://github.com/l3lackcurtains/driftboard/actions/workflows/ci.yml/badge.svg)](https://github.com/l3lackcurtains/driftboard/actions/workflows/ci.yml)
 License: MIT OR Apache-2.0
@@ -23,7 +23,7 @@ License: MIT OR Apache-2.0
 | [Decisions](docs/decisions.md) | Why each technology was chosen |
 | [Roadmap](docs/roadmap.md) | Milestones and status |
 | [Distribution](docs/distribution.md) | Desktop app, Flatpak, releases, signing |
-| [Deploy on Dokploy](docs/deploy-dokploy.md) | Hosting the web app and node |
+| [Deploy on Dokploy](docs/deploy-dokploy.md) | Hosting the web app, optionally node/relay/Blossom |
 
 ## Try it
 
@@ -70,9 +70,9 @@ browser is closed. The ticket grants edit access, so treat the logs as secret.
 ## Images
 
 Image bytes are encrypted in the browser and stored on [Blossom](https://github.com/hzrd149/blossom)
-servers; the board only records a hash. `compose.prod.yaml` runs one for you. In development set
-`VITE_BLOSSOM=http://localhost:3000` (any Blossom server) or images stay local and show
-"not uploaded yet".
+servers; the board only records a hash. Public servers are built into the app
+(`apps/web/src/servers.ts`), so production needs no configuration. In development set
+`VITE_BLOSSOM=http://localhost:3000` (any Blossom server) to use a local one instead.
 
 ## Self-hosted relay
 

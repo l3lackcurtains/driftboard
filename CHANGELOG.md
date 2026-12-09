@@ -9,7 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com), versions follow
 - Desktop app (Tauri) for Windows, macOS and Linux; Flatpak manifest.
 - Join a board by pasting its link (Boards dialog).
 - Images: pasted or inserted pictures sync. Bytes are encrypted in the browser and stored on
-  Blossom servers (`VITE_BLOSSOM`, default `/blossom`); the document holds only a record.
+  Blossom servers; the document holds only a record. Public servers and relays are built into
+  the app (`apps/web/src/servers.ts`), no env vars needed; `VITE_BLOSSOM`/`VITE_RELAY` still
+  override them for self-hosting.
 - Self-hosted relay option (`--relay`, `DRIFTBOARD_RELAY`, `VITE_RELAY`).
 - Continuous integration.
 

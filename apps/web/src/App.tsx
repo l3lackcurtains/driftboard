@@ -9,6 +9,7 @@ import { FileSync, type BinaryFile } from "./files";
 import { shareLink } from "./link";
 import { Network } from "./Network";
 import { type FromWorker, hasRelay, type Link, type Presence, type ToWorker } from "./messages";
+import { blossomServers } from "./servers";
 
 type Props = ComponentProps<typeof Excalidraw>;
 type Api = Parameters<NonNullable<Props["excalidrawAPI"]>>[0];
@@ -17,12 +18,7 @@ type Collaborators = NonNullable<Parameters<Api["updateScene"]>[0]["collaborator
 // Fonts are served from this origin.
 (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/";
 
-/** Blossom servers that store encrypted images. Same-origin `/blossom` unless configured. */
-// The desktop app has no server of its own to proxy through, so it must be configured.
-const servers = String(import.meta.env.VITE_BLOSSOM || ("__TAURI_INTERNALS__" in window ? "" : "/blossom"))
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+const servers = blossomServers();
 
 const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 // The library site sends its result back to the window with this name, so it

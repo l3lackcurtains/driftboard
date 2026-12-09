@@ -1,8 +1,10 @@
 # Production stack for Dokploy (or any Docker host behind a TLS-terminating proxy).
 #   web   the app, static files
-#   blossom  encrypted image storage
-#   node  always-on peer; `docker compose logs node` shows the board ticket (a secret)
-# Domains and certificates are set in Dokploy (Domains tab, container port 8080 for web).
+# Public relays and public Blossom servers are built into the app (apps/web/src/servers.ts) —
+# nothing to configure, no env vars needed. Domains and certificates are set in Dokploy
+# (Domains tab, container port 8080 for web).
+# To self-host the relay, Blossom server or an always-on peer instead, see
+# docs/deploy-dokploy.md for the extra services to add here and the env vars to set.
 services:
   web:
     build:
@@ -16,29 +18,3 @@ services:
     tmpfs: [/tmp, /var/cache/nginx]
     security_opt: [no-new-privileges:true]
     expose: ["8080"]
-
-  # Stores encrypted images (Blossom protocol). Reached by the browser through web at /blossom.
-  blossom:
-    image: ghcr.io/hzrd149/blossom-server:master
-    restart: unless-stopped
-    volumes:
-      - ./deploy/blossom.yml:/app/config.yml:ro
-      - blobs:/app/data
-    security_opt: [no-new-privileges:true]
-
-  node:
-    build:
-      context: .
-      dockerfile: apps/node/Dockerfile
-    restart: unless-stopped
-    init: true
-    stop_signal: SIGINT
-    environment:
-      DRIFTBOARD_RELAY: ${DRIFTBOARD_RELAY:-}
-    volumes:
-      - data:/data
-    security_opt: [no-new-privileges:true]
-
-volumes:
-  data:
-  blobs:
