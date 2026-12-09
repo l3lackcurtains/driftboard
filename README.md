@@ -16,6 +16,12 @@ License: MIT OR Apache-2.0
 > board list, a network panel, PNG/SVG export, and encrypted images all work. See the
 > [roadmap](docs/roadmap.md) for what's next.
 
+![Two peers drawing on the same board, one connected over a relay](docs/assets/collaborating.png)
+
+*Two browser tabs, two identities ("Swift Fox" hosting, "Luna" joined), live on the same board.
+The network panel (top right) shows the peer connected over the public relay with its round-trip
+time — no server in the middle holds the board's state.*
+
 ## Why
 
 Most whiteboard apps need an account and a server that owns the data. driftboard doesn't:
