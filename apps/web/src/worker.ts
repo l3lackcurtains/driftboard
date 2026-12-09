@@ -1,4 +1,5 @@
 import { boardId, db } from "./db";
+import { admit } from "./admit";
 import { hasRelay } from "./messages";
 import type { FromWorker, Presence, ToWorker } from "./messages";
 import init, { Peer } from "./pkg/driftboard_wasm.js";
@@ -40,19 +41,6 @@ function throttle(ms: number, task: () => void) {
       task();
     }, ms);
   };
-}
-
-/** One peer cannot flood the editor: at most ~30 updates a second, and 200 peers tracked. */
-const lastHeard = new Map<string, number>();
-const MIN_GAP_MS = 30;
-const MAX_PEERS = 200;
-
-function admit(peer: string, now = Date.now()): boolean {
-  const last = lastHeard.get(peer);
-  if (last === undefined && lastHeard.size >= MAX_PEERS) return false;
-  if (last !== undefined && now - last < MIN_GAP_MS) return false;
-  lastHeard.set(peer, now);
-  return true;
 }
 
 /** Validates another peer's message. */
@@ -133,9 +121,11 @@ async function open(ticket: string | null, copy?: string) {
   publish();
   await save();
   if (!peer.is_host()) {
-    // Dialling before a relay is connected only wastes a retry cycle.
-    await Promise.race([peer.online(), sleep(10_000)]).catch(() => {});
-    void keepSynced();
+    // Dialling before a relay is connected only wastes a retry cycle. Waiting happens off
+    // to the side so edits and the closing save are not held up.
+    void Promise.race([peer.online(), sleep(10_000)])
+      .catch(() => {})
+      .then(keepSynced);
   }
 }
 
