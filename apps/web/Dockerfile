@@ -24,7 +24,7 @@ COPY --from=wasm /pkg apps/web/src/pkg
 # Optional self-hosted relay, baked into the bundle.
 ARG VITE_RELAY=""
 ENV VITE_RELAY=$VITE_RELAY
-# Comma-separated Blossom servers; empty uses /blossom on the same origin.
+# Comma-separated Blossom servers; empty uses the public defaults in apps/web/src/servers.ts.
 ARG VITE_BLOSSOM=""
 ENV VITE_BLOSSOM=$VITE_BLOSSOM
 WORKDIR /src/apps/web

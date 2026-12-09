@@ -50,8 +50,8 @@ No e2e suite yet (needs a relay; see docs/roadmap.md).
 - Pushing `main` deploys: `no`. Releases are tag-driven: `git tag vX.Y.Z` triggers `.github/workflows/release.yml` (images + draft desktop installers). Confirm before tagging: `yes`.
 
 ## Production
-- Runtime: `Docker Compose`. Definition: `compose.prod.yaml` (services `web`, `blossom`, `node`).
-- Start command: `docker compose -f compose.prod.yaml up -d --build`.
+- Runtime: `Docker Compose`. Definition: `compose.yaml` (services `web`, `node`).
+- Start command: `docker compose up -d --build web` (add `node` to also start the always-on peer).
 - Health: `GET /healthz` on web, container port 8080. Smoke: open `/`, a board is created, status shows "Only you".
 - Production env: no env file; build args `VITE_RELAY`, `VITE_BLOSSOM`, `VITE_SHARE_URL`; node env `DRIFTBOARD_RELAY`.
 - Migrations: none. The document format has no version field yet.

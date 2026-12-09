@@ -27,8 +27,7 @@ Desktop pages have no public address, so set these when building (repository var
   point at the app's internal address. Recipients without the app open it in a browser; anyone
   can also use **Boards → Paste a board link** inside the app.
 - `VITE_BLOSSOM`: only if you want different Blossom servers than the public default built into
-  the app (`apps/web/src/servers.ts`); desktop has no server of its own to proxy a relative
-  `/blossom` path through, so any override here must be an absolute URL.
+  the app (`apps/web/src/servers.ts`); must be an absolute URL.
 - `VITE_RELAY`: only if you self-host the relay.
 
 ## Release
