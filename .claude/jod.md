@@ -118,3 +118,4 @@ No e2e suite yet (needs a relay; see docs/roadmap.md).
 - The browser tool detaches a background tab on screenshots; do screenshots as their own call.
 - A host board's ticket only becomes shareable once its relay connects (`ready` is sent twice).
 - Docker Hub timeouts on this machine; do not conclude a Dockerfile is broken from them.
+- Security-header/CSP edits: diff the new header string against the previous one line-by-line; a rewrite can silently drop an allowance (`c30b1ff` dropped `esm.sh` from `font-src`, breaking Excalidraw's CJK font fallback).
