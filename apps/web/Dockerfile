@@ -17,6 +17,7 @@ RUN corepack enable
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
+COPY apps/desktop/package.json apps/desktop/
 RUN pnpm install --frozen-lockfile --filter driftboard-web...
 COPY apps/web apps/web
 COPY --from=wasm /pkg apps/web/src/pkg
@@ -31,6 +32,7 @@ RUN pnpm exec vite build
 
 FROM nginxinc/nginx-unprivileged:1-alpine
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=web /src/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
 HEALTHCHECK CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1

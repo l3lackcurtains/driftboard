@@ -13,7 +13,7 @@ services:
         VITE_BLOSSOM: ${VITE_BLOSSOM:-}
     restart: unless-stopped
     read_only: true
-    tmpfs: [/tmp, /var/cache/nginx, /var/run]
+    tmpfs: [/tmp, /var/cache/nginx]
     security_opt: [no-new-privileges:true]
     expose: ["8080"]
 
