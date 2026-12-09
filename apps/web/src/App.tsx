@@ -78,7 +78,7 @@ export function App() {
   const [listing, setListing] = useState(false);
   const [slow, setSlow] = useState(false);
   const [network, setNetwork] = useState<{ id: string; links: Link[] }>({ id: "", links: [] });
-  const [inspecting, setInspecting] = useState(false);
+  const [inspecting, setInspecting] = useState(true);
 
   // Reaching the creator takes a while, so do not report failure straight away.
   useEffect(() => {
@@ -282,6 +282,10 @@ export function App() {
         relay={link.current.split("|")[1] ?? ""}
         onClose={() => setInspecting(false)}
         names={new Map([...others.current].map(([peer, state]) => [peer, state.name]))}
+        onFork={() => {
+          sessionStorage.setItem("copy", board.current);
+          newBoard();
+        }}
       />
     )}
     {listing && <Boards current={board.current} onClose={() => setListing(false)} />}
