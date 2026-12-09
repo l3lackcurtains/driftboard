@@ -6,7 +6,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::{
     BoardKey, Error, SharedBoard, frame,
-    limit::{BASE_COST, BURST, Limiter, RATE},
+    limit::{BASE_COST, BURST, Limiter, MAX_WAIT, RATE},
 };
 
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
@@ -85,8 +85,12 @@ where
         loop {
             let message = frame::read(&mut recv, frame::SYNC, frame::MAX_FRAME).await?;
             let cost = BASE_COST + message.len() as f64;
-            if !limiter.take(cost, n0_future::time::Instant::now()) {
+            let wait = limiter.charge(cost, n0_future::time::Instant::now());
+            if wait > MAX_WAIT {
                 return Err(Error::Protocol("rate limit exceeded"));
+            }
+            if !wait.is_zero() {
+                n0_future::time::sleep(wait).await;
             }
             let synced = board.update(|b| {
                 let mut state = lock();
