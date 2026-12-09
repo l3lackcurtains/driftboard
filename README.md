@@ -1,3 +1,5 @@
+<img src="docs/assets/logo.svg" width="72" height="72" alt="driftboard logo" align="left">
+
 # driftboard
 
 A collaborative whiteboard with no application server. Every participant keeps a full copy of
