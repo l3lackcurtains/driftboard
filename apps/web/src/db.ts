@@ -18,7 +18,19 @@ export interface BoardInfo {
   updated: number;
 }
 
+/** An image's bytes kept in this browser. `uploaded` is false until a server has it. */
+export interface StoredFile {
+  /** `<board id>/<file id>`. */
+  key: string;
+  board: string;
+  dataURL: string;
+  mimeType: string;
+  created: number;
+  uploaded: boolean;
+}
+
 export const db = new Dexie("driftboard") as Dexie & {
+  files: EntityTable<StoredFile, "key">;
   boards: EntityTable<StoredBoard, "id">;
   info: EntityTable<BoardInfo, "id">;
   /** Shapes the user added from Excalidraw libraries, shared by all boards. */
@@ -29,6 +41,7 @@ db.version(1).stores({ boards: "id", settings: "name" });
 db.version(2).stores({ settings: null });
 db.version(3).stores({ info: "id, updated" });
 db.version(4).stores({ library: "id" });
+db.version(5).stores({ files: "key, board" });
 
 /** Records a board's latest look. Opening one without changing it keeps its date. */
 export function remember(id: string, ticket: string, preview: string) {

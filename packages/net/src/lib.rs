@@ -2,6 +2,7 @@
 
 mod frame;
 mod key;
+mod limit;
 mod presence;
 mod session;
 mod shared;
@@ -27,6 +28,16 @@ pub const ALPN: &[u8] = b"driftboard/sync/1";
 /// A closed browser sends no goodbye, so silence is how we learn it left.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(12);
 const KEEP_ALIVE: Duration = Duration::from_secs(4);
+
+/// Relay servers to use: the n0 defaults, or only `relay` when given.
+pub fn relay_mode(relay: Option<&str>) -> Result<iroh::RelayMode, Error> {
+    match relay.filter(|r| !r.is_empty()) {
+        None => Ok(iroh::RelayMode::Default),
+        Some(url) => Ok(iroh::RelayMode::custom([url
+            .parse::<iroh::RelayUrl>()
+            .map_err(|_| Error::Ticket)?])),
+    }
+}
 
 /// Transport settings every peer should bind its endpoint with.
 pub fn transport_config() -> QuicTransportConfig {

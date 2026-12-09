@@ -60,4 +60,30 @@ describe("Bridge", () => {
     bridge.local([box(1, { width: 0, height: 0 })]);
     expect(bridge.local([])!.changes).toEqual([["a", { isDeleted: true }]]);
   });
+
+  it("syncs image shapes but never turns a file record into a shape", () => {
+    const bridge = new Bridge();
+    const image = box(1, { id: "i", type: "image", fileId: "f1", scale: [1, -1], status: "pending" });
+    const sent = bridge.local([image])!;
+    expect(sent.changes[0][1]).toMatchObject({ type: "image", fileId: "f1", scale: [1, -1] });
+    const record = { type: "file", hash: "a".repeat(64), mime: "image/png", size: 3 };
+    const { seq } = bridge.extra([["file:f1", record]]);
+    expect(bridge.remote(seq, { "file:f1": record }, [image])).toBeNull();
+  });
+});
+
+describe("Bridge with hostile snapshots", () => {
+  const junk = [null, 0, -1, 1e308, "", "x".repeat(1000), true, [], [1, [2]], {}, { a: { b: null } }];
+
+  it("never throws, whatever a peer wrote", () => {
+    const bridge = new Bridge();
+    const fields = ["type", "x", "y", "width", "height", "points", "index", "isDeleted", "text", "id", "version", "fileId"];
+    for (let i = 0; i < 500; i++) {
+      const pick = () => junk[Math.floor(Math.random() * junk.length)];
+      const element: Record<string, unknown> = { type: "rectangle" };
+      for (const f of fields) if (Math.random() < 0.6) element[f] = pick();
+      if (Math.random() < 0.7) element.type = ["rectangle", "image", "freedraw", "file", pick()][Math.floor(Math.random() * 5)];
+      expect(() => bridge.remote(0, { [`e${i % 7}`]: element as never, "file:z": pick() as never }, [])).not.toThrow();
+    }
+  });
 });

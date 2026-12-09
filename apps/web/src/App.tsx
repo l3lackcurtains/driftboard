@@ -1,10 +1,12 @@
-import { Excalidraw, CaptureUpdateAction, exportToCanvas, useHandleLibrary } from "@excalidraw/excalidraw";
+import { Excalidraw, CaptureUpdateAction, exportToCanvas, restoreElements, useHandleLibrary } from "@excalidraw/excalidraw";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Boards, newBoard } from "./Boards";
 import { Bridge, type Element } from "./bridge";
 import { boardId, db, remember } from "./db";
 import { BoardsIcon, CheckIcon, LinkIcon, PlusIcon } from "./icons";
+import { FileSync, type BinaryFile } from "./files";
+import { shareLink } from "./link";
 import { Network } from "./Network";
 import { type FromWorker, hasRelay, type Link, type Presence, type ToWorker } from "./messages";
 
@@ -14,6 +16,12 @@ type Collaborators = NonNullable<Parameters<Api["updateScene"]>[0]["collaborator
 
 // Fonts are served from this origin.
 (window as { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/";
+
+/** Blossom servers that store encrypted images. Same-origin `/blossom` unless configured. */
+const servers = String(import.meta.env.VITE_BLOSSOM ?? "/blossom")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
 // The library site sends its result back to the window with this name, so it
@@ -66,6 +74,10 @@ export function App() {
   const pending = useRef(0);
   const board = useRef("");
   const noting = useRef(0);
+  const files = useRef<FileSync | null>(null);
+  /** Images that arrived before the editor was ready. */
+  const early = useRef<BinaryFile[]>([]);
+  const [unsent, setUnsent] = useState(0);
   const [listing, setListing] = useState(false);
   const [slow, setSlow] = useState(false);
   const [network, setNetwork] = useState<{ id: string; links: Link[] }>({ id: "", links: [] });
@@ -75,7 +87,7 @@ export function App() {
   useEffect(() => {
     setSlow(false);
     if (role !== "joined" || peers) return;
-    const timer = setTimeout(() => setSlow(true), 20_000);
+    const timer = setTimeout(() => setSlow(true), 45_000);
     return () => clearTimeout(timer);
   }, [role, peers]);
 
@@ -89,6 +101,12 @@ export function App() {
     const elements = editor.current?.getSceneElementsIncludingDeleted();
     const batch = elements && bridge.current.local(elements as unknown as Element[]);
     if (batch) post({ type: "upsert", ...batch });
+  };
+
+  /** Writes pending edits and asks the worker to save before the tab goes. */
+  const leave = () => {
+    flush();
+    post({ type: "flush" });
   };
 
   /** Updates this board's entry in the list, once changes settle. */
@@ -107,7 +125,7 @@ export function App() {
 
   useEffect(() => {
     // Do not lose the last moments of a stroke when the tab closes.
-    addEventListener("pagehide", flush);
+    addEventListener("pagehide", leave);
     const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     worker.current = w;
     w.onmessage = ({ data }: MessageEvent<FromWorker>) => {
@@ -118,11 +136,28 @@ export function App() {
         void boardId(data.ticket).then((id) => {
           board.current = id;
           note();
+          // The host reports `ready` again once its relay connects; keep the same state.
+          if (files.current) return;
+          files.current = new FileSync({
+            board: id,
+            boardKey: data.ticket.split("|")[2] ?? "",
+            servers,
+            store: {
+              get: (key) => db.files.get(key),
+              put: (file) => db.files.put(file),
+              notUploaded: () => db.files.filter((f) => !f.uploaded).toArray(),
+            },
+            publish: (name, fields) => post({ type: "upsert", ...bridge.current.extra([[name, fields]]) }),
+            show: (list) => (editor.current ? editor.current.addFiles(list as never) : early.current.push(...list)),
+            waiting: setUnsent,
+          });
+          void files.current.resume();
         });
         history.replaceState(null, "", `#${encodeURIComponent(data.ticket)}`);
         setRole(data.host ? "hosting" : "joined");
       } else if (data.type === "board") {
         snapshot.current = data;
+        files.current?.remote(data.elements);
         setLoaded(true);
         setBlank(!Object.keys(data.elements).length);
         apply.current();
@@ -154,7 +189,8 @@ export function App() {
     addEventListener("hashchange", reload);
     return () => {
       removeEventListener("hashchange", reload);
-      removeEventListener("pagehide", flush);
+      removeEventListener("pagehide", leave);
+      files.current?.close();
       w.terminate();
     };
   }, []);
@@ -162,14 +198,23 @@ export function App() {
   useEffect(() => {
     if (!api) return;
     editor.current = api;
+    if (early.current.length) api.addFiles(early.current.splice(0) as never);
     apply.current = () => {
       if (!snapshot.current) return;
       const { seq, elements } = snapshot.current;
       const current = api.getSceneElementsIncludingDeleted() as unknown as Element[];
       const next = bridge.current.remote(seq, elements, current);
       if (!next) return;
+      // Another peer may omit fields the editor requires, which crashes it. Fill in
+      // defaults, leaving untouched elements as the same objects.
+      const untouched = new Set(current);
+      const safe = next.map((element) =>
+        untouched.has(element)
+          ? element
+          : (restoreElements([element as never], null)[0] ?? element),
+      );
       api.updateScene({
-        elements: next as never,
+        elements: safe as never,
         // Other people's edits stay out of this user's undo history.
         captureUpdate: CaptureUpdateAction.NEVER,
       });
@@ -246,8 +291,9 @@ export function App() {
       autoFocus
       handleKeyboardGlobally
       isCollaborating={peers > 0}
-      UIOptions={{ canvasActions: { loadScene: false }, tools: { image: false } }}
-      onChange={(_, state) => {
+      UIOptions={{ canvasActions: { loadScene: false } }}
+      onChange={(_, state, binary) => {
+        files.current?.local(binary as never);
         document.documentElement.dataset.theme = state.theme;
         // Batched: the editor reports every pointer move.
         pending.current ||= window.setTimeout(flush, 60);
@@ -273,7 +319,7 @@ export function App() {
             type="button"
             className="status"
             data-state={error ? "error" : peers ? "online" : role === "hosting" && shareable ? "alone" : "waiting"}
-            title={error || "Show network"}
+            title={error || (unsent ? `${unsent} image${unsent > 1 ? "s" : ""} not uploaded yet` : "Show network")}
             aria-expanded={inspecting}
             onClick={() => setInspecting(!inspecting)}
           >
@@ -316,9 +362,7 @@ export function App() {
             className="primary"
             disabled={!shareable}
             onClick={async () => {
-              await navigator.clipboard.writeText(
-                `${location.origin}/#${encodeURIComponent(link.current)}`,
-              );
+              await navigator.clipboard.writeText(shareLink(link.current));
               setCopied(true);
               setTimeout(() => setCopied(false), 2000);
             }}

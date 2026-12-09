@@ -9,6 +9,8 @@ const fail = (e: unknown) =>
   send({ type: "error", message: e instanceof Error ? e.message : String(e) });
 
 let peer: Peer;
+/** Saves immediately. Set once the board is open. */
+let saveNow = async () => {};
 let ready: Promise<void>;
 /** Last local batch written to the document. */
 let seq = 0;
@@ -40,6 +42,19 @@ function throttle(ms: number, task: () => void) {
   };
 }
 
+/** One peer cannot flood the editor: at most ~30 updates a second, and 200 peers tracked. */
+const lastHeard = new Map<string, number>();
+const MIN_GAP_MS = 30;
+const MAX_PEERS = 200;
+
+function admit(peer: string, now = Date.now()): boolean {
+  const last = lastHeard.get(peer);
+  if (last === undefined && lastHeard.size >= MAX_PEERS) return false;
+  if (last !== undefined && now - last < MIN_GAP_MS) return false;
+  lastHeard.set(peer, now);
+  return true;
+}
+
 /** Validates another peer's message. */
 function parsePresence(json: string): Presence | null {
   const { x, y, name, down, selected } = JSON.parse(json);
@@ -62,7 +77,7 @@ async function open(ticket: string | null, copy?: string) {
 
   const seed = !known && copy ? (await db.boards.get(copy))?.data : stored?.data;
 
-  peer = await Peer.open(ticket, secret, seed);
+  peer = await Peer.open(ticket, secret, seed, import.meta.env.VITE_RELAY || undefined);
   const link = peer.ticket();
   const id = await boardId(link);
   if (!known) primary = await claim(id);
@@ -77,9 +92,11 @@ async function open(ticket: string | null, copy?: string) {
     if (primary) await db.boards.put({ id, data: peer.save(), secret });
   };
 
+  saveNow = save;
+
   // A stroke produces many changes; redrawing and saving each one is too slow.
   const publishSoon = throttle(50, publish);
-  const saveSoon = throttle(500, () => void save().catch(fail));
+  const saveSoon = throttle(200, () => void save().catch(fail));
   const changes = peer.changes();
   void (async () => {
     while (await changes.next()) {
@@ -104,6 +121,7 @@ async function open(ticket: string | null, copy?: string) {
     for (let m = await presence.next(); m !== undefined; m = await presence.next()) {
       try {
         const [from, data] = JSON.parse(m) as [string, string];
+        if (!admit(from)) continue;
         const state = parsePresence(data);
         if (state) send({ type: "presence", peer: from, state });
       } catch {
@@ -114,7 +132,11 @@ async function open(ticket: string | null, copy?: string) {
 
   publish();
   await save();
-  if (!peer.is_host()) void keepSynced();
+  if (!peer.is_host()) {
+    // Dialling before a relay is connected only wastes a retry cycle.
+    await Promise.race([peer.online(), sleep(10_000)]).catch(() => {});
+    void keepSynced();
+  }
 }
 
 async function keepSynced() {
@@ -136,6 +158,7 @@ onmessage = async ({ data }: MessageEvent<ToWorker>) => {
       // Presence is best effort.
       await peer.send_presence(JSON.stringify(data.state)).catch(() => {});
     }
+    if (data.type === "flush") await saveNow();
     if (data.type === "upsert") {
       seq = data.seq;
       for (const [id, fields] of data.changes) peer.upsert(id, JSON.stringify(fields));

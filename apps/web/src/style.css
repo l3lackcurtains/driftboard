@@ -88,6 +88,13 @@ body,
   white-space: nowrap;
 }
 
+/* Keep the bar inside the window: the Boards button shrinks to its icon. */
+@media (max-width: 1500px) {
+  .share .label {
+    display: none;
+  }
+}
+
 .share .status::before {
   content: "";
   width: 8px;
@@ -190,6 +197,36 @@ body,
   max-height: 80vh;
   overflow: auto;
   padding: 20px;
+}
+
+.boards .join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.boards .join input {
+  flex: 1;
+  margin: 0;
+  padding: 6px 10px;
+  border-color: var(--db-border);
+  font-weight: 400;
+}
+
+.boards .join input[aria-invalid="true"] {
+  border-color: var(--db-danger);
+}
+
+.boards .join button {
+  background: var(--db-accent);
+  color: #fff;
+}
+
+.boards .join small {
+  flex-basis: 100%;
+  color: var(--db-danger);
 }
 
 .boards ul {

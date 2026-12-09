@@ -4,7 +4,10 @@ use driftboard_core::SyncState;
 use iroh::EndpointId;
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use crate::{BoardKey, Error, SharedBoard, frame};
+use crate::{
+    BoardKey, Error, SharedBoard, frame,
+    limit::{BASE_COST, BURST, Limiter, RATE},
+};
 
 const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
 const AUTH_LEN: usize = 64;
@@ -78,8 +81,13 @@ where
     };
 
     let reader = async {
+        let mut limiter = Limiter::new(RATE, BURST, n0_future::time::Instant::now());
         loop {
             let message = frame::read(&mut recv, frame::SYNC, frame::MAX_FRAME).await?;
+            let cost = BASE_COST + message.len() as f64;
+            if !limiter.take(cost, n0_future::time::Instant::now()) {
+                return Err(Error::Protocol("rate limit exceeded"));
+            }
             let synced = board.update(|b| {
                 let mut state = lock();
                 b.receive_sync_message(&mut state, &message)?;

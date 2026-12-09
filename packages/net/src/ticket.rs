@@ -83,3 +83,22 @@ impl FromStr for Ticket {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        /// Tickets arrive from links, so any text must parse or fail cleanly.
+        #[test]
+        fn parsing_never_panics(text in ".{0,200}") {
+            let _ = text.parse::<Ticket>();
+        }
+
+        #[test]
+        fn pipes_and_hex_never_panic(text in "[0-9a-f|,.:/]{0,200}") {
+            let _ = text.parse::<Ticket>();
+        }
+    }
+}

@@ -6,6 +6,7 @@ use driftboard_core::{ChangeHash, Element};
 use driftboard_net::transport_config;
 use driftboard_net::{
     ALPN, BoardKey, GOSSIP_ALPN, Gossip, SharedBoard, SyncProtocol, Ticket, connect, join_presence,
+    relay_mode,
 };
 use iroh::{Endpoint, endpoint::presets, protocol::Router};
 use tokio::sync::watch::Receiver;
@@ -19,6 +20,9 @@ struct Cli {
     /// Directory holding this peer's keys and board.
     #[arg(long, env = "DRIFTBOARD_DATA", default_value = "driftboard-data")]
     data: PathBuf,
+    /// Use only this relay server instead of the public ones.
+    #[arg(long, env = "DRIFTBOARD_RELAY")]
+    relay: Option<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -58,17 +62,24 @@ async fn main() -> Result<()> {
                 println!("{id} {}", serde_json::Value::Object(element));
             }
         }
-        Command::Serve => run(store, board, None, false).await?,
-        Command::Join { ticket, once } => run(store, board, Some(ticket), once).await?,
+        Command::Serve => run(store, board, None, false, cli.relay).await?,
+        Command::Join { ticket, once } => run(store, board, Some(ticket), once, cli.relay).await?,
     }
     Ok(())
 }
 
-async fn run(store: Store, board: SharedBoard, join: Option<Ticket>, once: bool) -> Result<()> {
+async fn run(
+    store: Store,
+    board: SharedBoard,
+    join: Option<Ticket>,
+    once: bool,
+    relay: Option<String>,
+) -> Result<()> {
     let key = store.board_key(join.as_ref().map(|t| &t.key))?;
     let endpoint = Endpoint::builder(presets::N0)
         .secret_key(store.node_key()?)
         .transport_config(transport_config())
+        .relay_mode(relay_mode(relay.as_deref())?)
         .bind()
         .await?;
     // Taken before accepting peers, so no early change goes unsaved.

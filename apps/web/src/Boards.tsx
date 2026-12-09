@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { type BoardInfo, db } from "./db";
 import { CloseIcon, PlusIcon, TrashIcon } from "./icons";
+import { parseLink } from "./link";
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
@@ -18,6 +19,8 @@ export function Boards({ current, onClose }: { current: string; onClose: () => v
   const [boards, setBoards] = useState<BoardInfo[] | null>(null);
   /** Board awaiting a second click to be deleted. */
   const [doomed, setDoomed] = useState("");
+  const [pasted, setPasted] = useState("");
+  const [bad, setBad] = useState(false);
   const load = async () => setBoards(await db.info.orderBy("updated").reverse().toArray());
 
   useEffect(() => {
@@ -37,9 +40,10 @@ export function Boards({ current, onClose }: { current: string; onClose: () => v
   };
 
   const remove = async (id: string) => {
-    await db.transaction("rw", db.info, db.boards, async () => {
+    await db.transaction("rw", db.info, db.boards, db.files, async () => {
       await db.info.delete(id);
       await db.boards.delete(id);
+      await db.files.where("board").equals(id).delete();
     });
     await load();
   };
@@ -61,6 +65,30 @@ export function Boards({ current, onClose }: { current: string; onClose: () => v
             {CloseIcon}
           </button>
         </header>
+        <form
+          className="join"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const ticket = parseLink(pasted);
+            setBad(!ticket);
+            if (ticket) location.assign(`#${encodeURIComponent(ticket)}`);
+          }}
+        >
+          <input
+            aria-label="Board link"
+            aria-invalid={bad}
+            placeholder="Paste a board link to join"
+            value={pasted}
+            onChange={(event) => {
+              setPasted(event.target.value);
+              setBad(false);
+            }}
+          />
+          <button type="submit" disabled={!pasted.trim()}>
+            Join
+          </button>
+          {bad && <small role="alert">That is not a board link.</small>}
+        </form>
         <ul>
           <li>
             <button type="button" className="tile create" onClick={newBoard}>

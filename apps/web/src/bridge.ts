@@ -9,10 +9,10 @@ export interface Element {
 
 /** Per-replica bookkeeping. Each peer keeps its own. */
 const LOCAL_ONLY = new Set(["id", "version", "versionNonce", "updated"]);
-/** Images need their bytes synced too, which is not supported yet. */
+/** Shapes that are synced. Image bytes travel separately, see `files.ts`. */
 const TYPES = new Set([
   "rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "frame",
-  "magicframe", "embeddable", "iframe",
+  "magicframe", "embeddable", "iframe", "image",
 ]);
 
 type Encoded = Map<string, string>;
@@ -31,6 +31,11 @@ export class Bridge {
   private known = new Map<string, Encoded>();
   private versions = new Map<string, number>();
   private seq = 0;
+
+  /** Wraps writes that did not come from the editor, so snapshots are not mistaken for stale. */
+  extra(changes: Change[]): { seq: number; changes: Change[] } {
+    return { seq: ++this.seq, changes };
+  }
 
   /** Returns the fields the user changed since the last call. */
   local(elements: readonly Element[]): { seq: number; changes: Change[] } | null {
@@ -78,7 +83,7 @@ export class Bridge {
     const scene = new Map(current.map((element) => [element.id, element]));
     let changed = false;
     for (const [id, fields] of Object.entries(snapshot)) {
-      if (!TYPES.has(fields.type as string)) continue;
+      if (!fields || typeof fields !== "object" || !TYPES.has(fields.type as string)) continue;
       const known: Encoded = this.known.get(id) ?? new Map();
       const element = scene.get(id);
       const update: Fields = {};

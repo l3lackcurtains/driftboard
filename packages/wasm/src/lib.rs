@@ -1,7 +1,7 @@
 //! Browser bindings. Intended to run inside a Web Worker.
 
 use driftboard_core::{Board, Element};
-use driftboard_net::{ALPN, BoardKey, SharedBoard, SyncProtocol, Ticket, connect};
+use driftboard_net::{ALPN, BoardKey, SharedBoard, SyncProtocol, Ticket, connect, relay_mode};
 use driftboard_net::{
     GOSSIP_ALPN, Gossip, PresenceReceiver, PresenceSender, join_presence, transport_config,
 };
@@ -28,10 +28,12 @@ pub struct Peer {
 impl Peer {
     /// Without a `ticket`, creates a new board hosted here. A ticket naming our
     /// own `secret` resumes hosting. `saved` is output of an earlier [`Peer::save`].
+    /// `relay` replaces the default relay servers with one self-hosted server.
     pub async fn open(
         ticket: Option<String>,
         secret: Vec<u8>,
         saved: Option<Vec<u8>>,
+        relay: Option<String>,
     ) -> Result<Peer, JsError> {
         let secret: [u8; 32] = secret
             .try_into()
@@ -46,6 +48,7 @@ impl Peer {
         let endpoint = Endpoint::builder(presets::N0)
             .secret_key(SecretKey::from_bytes(&secret))
             .transport_config(transport_config())
+            .relay_mode(relay_mode(relay.as_deref()).map_err(js)?)
             .bind()
             .await
             .map_err(js)?;
