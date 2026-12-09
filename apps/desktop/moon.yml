@@ -1,0 +1,19 @@
+language: 'typescript'
+layer: 'unknown'
+dependsOn: ['web']
+
+fileGroups:
+  shell: ['src-tauri/**/*', 'package.json']
+
+tasks:
+  # Native window around the web build: pnpm moon run desktop:dev
+  dev:
+    command: 'pnpm exec tauri dev'
+    preset: 'server'
+  # Installers for this OS, in src-tauri/target/release/bundle.
+  build:
+    command: 'pnpm exec tauri build'
+    deps: ['web:build']
+    inputs: ['@group(shell)', '/apps/web/dist/**/*']
+    options:
+      cache: false

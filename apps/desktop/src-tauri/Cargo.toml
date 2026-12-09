@@ -1,0 +1,23 @@
+[package]
+name = "driftboard-desktop"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/l3lackcurtains/driftboard"
+description = "Desktop shell for driftboard"
+
+# Its own workspace: the desktop shell needs none of the other crates, and the
+# server images must not need its dependencies.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

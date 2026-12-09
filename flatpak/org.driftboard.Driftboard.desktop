@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=driftboard
+Comment=Local-first peer-to-peer whiteboard
+Exec=driftboard
+Icon=org.driftboard.Driftboard
+Terminal=false
+Categories=Graphics;Office;
+Keywords=whiteboard;drawing;collaboration;
+StartupWMClass=driftboard

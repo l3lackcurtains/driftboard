@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.driftboard.Driftboard</id>
+  <name>driftboard</name>
+  <summary>Local-first peer-to-peer whiteboard</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT OR Apache-2.0</project_license>
+  <developer id="org.driftboard"><name>driftboard contributors</name></developer>
+  <description>
+    <p>Draw together on an infinite canvas. Boards are stored on your device, work offline and
+    merge changes when peers reconnect. Peers talk directly to each other; anyone with a board
+    link can edit that board.</p>
+    <ul>
+      <li>Excalidraw editor with live cursors</li>
+      <li>Images are encrypted before they leave your device</li>
+      <li>No account</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">org.driftboard.Driftboard.desktop</launchable>
+  <url type="homepage">https://github.com/l3lackcurtains/driftboard</url>
+  <url type="bugtracker">https://github.com/l3lackcurtains/driftboard/issues</url>
+  <content_rating type="oars-1.1"><content_attribute id="social-chat">intense</content_attribute></content_rating>
+  <categories><category>Graphics</category><category>Office</category></categories>
+  <provides><binary>driftboard</binary></provides>
+  <releases>
+    <release version="0.1.0" date="2026-12-09"><description><p>First release.</p></description></release>
+  </releases>
+  <!-- Flathub requires screenshots: add <screenshots> with public image URLs. -->
+</component>
