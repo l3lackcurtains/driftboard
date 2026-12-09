@@ -345,6 +345,23 @@ body,
   font-size: 12px;
 }
 
+.network footer {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--db-border);
+}
+
+.network footer p {
+  margin: 0 0 8px;
+  color: var(--db-muted);
+  font-size: 12px;
+}
+
+.network button.danger {
+  background: var(--db-danger);
+  color: var(--db-surface);
+}
+
 .loading {
   position: fixed;
   top: 50%;

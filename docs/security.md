@@ -12,7 +12,8 @@ Nothing here has been audited.
 
 - Transport: QUIC with TLS 1.3, peers authenticated by public key.
 - Access: the board key in the link is the only capability. There is no revocation; make a new
-  board to remove someone.
+  board to remove someone (Network panel → "Fork this board…"). This seeds a fresh board with a
+  new key from the current content; the old link still works for anyone who already holds it.
 - Gossip payloads are encrypted with XChaCha20-Poly1305 under a key derived from the board key.
 - The node needs plaintext because Automerge sync compares document history. Only run a node you
   trust. A node that stores opaque encrypted changes is possible future work.

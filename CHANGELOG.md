@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com), versions follow
 ## [Unreleased]
 
 ### Added
+- "Fork this board…" in the Network panel: starts a new board with a fresh link, seeded with
+  the current content, for sharing with only who you choose. The old link keeps working for
+  anyone who already has it — there is still no way to revoke a link itself.
+- The Network panel is now open by default instead of behind a click.
 - Desktop app (Tauri) for Windows, macOS and Linux; Flatpak manifest.
 - Join a board by pasting its link (Boards dialog).
 - Images: pasted or inserted pictures sync. Bytes are encrypted in the browser and stored on
