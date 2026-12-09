@@ -14,16 +14,7 @@ License: MIT OR Apache-2.0
 
 > Early development, but usable: drawing, sharing, live sync, offline editing, named cursors, a
 > board list, a network panel, PNG/SVG export, and encrypted images all work. See the
-> [roadmap](docs/roadmap.md) for what's next.
-
-![Swift Fox's screen: the diagram she drew, with the network panel open showing her peer connected over the relay](docs/assets/p2p-diagram-peer-a.png)
-
-![Luna's screen, far away: the same diagram, synced, with her own network panel showing the same peer connection](docs/assets/p2p-diagram-peer-b.png)
-
-*Two users, anywhere in the world ("Swift Fox" and "Luna"), each with the network panel open on
-the right showing the other peer connected over the relay — no app server in between. The diagram
-itself is the point: it was drawn live on Swift Fox's screen and is the same pixels, synced over
-Automerge, on Luna's.*
+> [roadmap](#roadmap) for what's next.
 
 ## Why
 
@@ -41,24 +32,8 @@ Most whiteboard apps need an account and a server that owns the data. driftboard
 ## How it works
 
 ```mermaid
-flowchart LR
-    subgraph Usual["A typical web app"]
-        direction LR
-        uA[User A] --> S[("Server\nowns the data")]
-        uB[User B] --> S
-    end
-    subgraph Drift["driftboard"]
-        direction LR
-        pA["Peer A\n(full copy)"] <-->|changes,\nboth ways| pB["Peer B\n(full copy)"]
-    end
-```
-
-Offline in the usual model means stuck. Offline in driftboard means keep drawing — your copy is
-the whole document, not a cache of someone else's.
-
-```mermaid
 flowchart TB
-    subgraph tab["Browser tab"]
+    subgraph tab["Your device"]
         direction TB
         UI["Excalidraw editor\n(React, main thread)"]
         subgraph worker["Web Worker"]
@@ -67,43 +42,24 @@ flowchart TB
         UI <-->|postMessage| worker
         worker <--> idb[("IndexedDB\ndocument, peer key")]
     end
-    relay{{"iroh relay"}}
+    relay{{"iroh relay\n(public, zero-config)"}}
     worker <-->|QUIC over\nWebSocket| relay
-    relay <--> others["Other browser tabs,\nor a native node"]
+    relay <--> others["Other peers:\nbrowsers, the node, desktop"]
 ```
 
-`core` is pure — no I/O, no platform APIs — so the exact same Rust code runs the merge logic in
-the browser (via WASM) and in the native `node` peer, and is tested without any network at all.
-See the [architecture](docs/architecture.md) doc for the full component breakdown, and the
-[guide](docs/guide.md) for a complete walk-through from one pen stroke to the same stroke landing
-on another screen.
+A board is identified by a secret key embedded in its share link (the "ticket") — never written
+anywhere a server could read it. Opening a link spins up a peer identity in a Web Worker, which
+dials the other peer directly when it can and falls back to a public relay when it can't (NAT
+hole-punching via iroh, same as the rest of the stack). Both sides exchange CRDT changes until
+they're quiet, then stay connected and gossip every new edit live. `core` is pure — no I/O, no
+platform APIs — so the exact same Rust code merges documents in the browser (via WASM), in the
+native `node` peer, and in tests, with no network involved at all.
 
-### Creating and joining a board
-
-```mermaid
-sequenceDiagram
-    actor A as Alice
-    participant PA as Alice's peer
-    participant PB as Bob's peer
-    actor B as Bob
-    A->>PA: New board
-    PA->>PA: Generate board key, genesis document
-    PA-->>A: Share link
-    A-->>B: Send link out of band
-    B->>PB: Open link
-    PB->>PA: Connect via relay
-    PB->>PA: AUTH
-    PA->>PB: AUTH
-    loop until both are quiet
-        PB->>PA: SYNC
-        PA->>PB: SYNC
-    end
-    PB-->>B: Board rendered
-```
-
-The link (a "ticket") contains the board's only secret key — it's the password. Nothing is
-written anywhere a server could read it: boards are addressed by a hash of the key, never the key
-itself.
+The share link itself is the access control: whoever holds it can open and edit the board, and
+there is no revocation — making a new board is how you drop someone. See
+[architecture](docs/architecture.md) for the full component breakdown, [sync protocol](docs/sync-protocol.md)
+for the wire format and handshake, and [workflows](docs/workflows.md) for sequence diagrams of
+creating a board, joining one, and reconnecting after being offline.
 
 ## Features
 
@@ -117,6 +73,31 @@ itself.
 | **Self-hostable, end to end** | Run your own relay, your own Blossom server, and an always-on `node` peer — or use none of them and rely on the public defaults. |
 | **One protocol, every platform** | Browser (WASM), native CLI (`node`), and desktop (Tauri) all speak the same sync protocol against the same Rust core. |
 | **Export** | PNG and SVG export via Excalidraw. |
+
+## Security and limits
+
+driftboard has **not been audited**. This is the honest threat model, not a marketing claim:
+
+| Party | Can see | Cannot see |
+|---|---|---|
+| Web host | Static asset requests | Board key, content |
+| Relay | Peer ids, IP addresses, timing, volume | Content |
+| Anyone with the link | Everything on the board, and can edit | |
+| Always-on node | **Board content in plaintext** | |
+
+- Transport is QUIC with TLS 1.3; peers authenticate by public key. Gossip payloads (live cursors,
+  presence) are separately encrypted with XChaCha20-Poly1305 under a key derived from the board key.
+- The board key in the link is the only access control, and there's no revocation — make a new
+  board to remove someone.
+- A `node` peer needs the document in plaintext, because Automerge sync compares history. Only
+  run a node you trust.
+- Local copies (IndexedDB in the browser, disk for `node`) are **not encrypted at rest**, and
+  the browser's own peer secret key lives in IndexedDB too. The share link stays in your address
+  bar and browser history.
+- Frame size, session count, and per-session bandwidth are all capped, and untrusted input
+  (frames, tickets, remote documents) is covered by property and fuzz-style tests that require
+  rejection rather than a panic. Document growth from legitimate-looking edits by a link holder
+  is not yet limited. See [security](docs/security.md) for the full list.
 
 ## Try it
 
@@ -191,6 +172,32 @@ public relays and public Blossom servers, no environment variables needed. See
 [Deploy on Dokploy](docs/deploy-dokploy.md) for that, plus how to self-host the relay, Blossom,
 or an always-on `node` instead.
 
+## Why these technologies
+
+A few of the choices behind driftboard, condensed from [decisions](docs/decisions.md):
+
+| Choice | Why | Trade-off |
+|---|---|---|
+| [Automerge](https://automerge.org) over Yjs/Loro | Rust-native, full history, built-in sync protocol | Larger documents and bundle |
+| [iroh](https://iroh.computer) over libp2p/Hyperswarm | Dial by public key, hole punching, relay fallback, runs in the browser | The browser itself can only ever be relay-dialed, never dial-direct |
+| One shared Rust core | A single implementation of merge logic and wire protocol, used everywhere | The WASM build needs `clang` |
+| [Excalidraw](https://excalidraw.com) over a custom canvas | A complete, MIT-licensed editor — effort goes into sync, not canvas rendering | Large bundle; the data schema follows the editor's |
+| Images on [Blossom](https://github.com/hzrd149/blossom) over `iroh-blobs`/IPFS | Plain HTTP, no accounts, files stay available while every peer is offline | Needs a server; a server can delete a file; it sees the uploader's IP and the file size |
+
+## Roadmap
+
+Condensed from [roadmap](docs/roadmap.md):
+
+| Milestone | Status |
+|---|---|
+| Core sync, `node`, `wasm`, the web editor | Done |
+| Offline PWA, live cursors, export, encrypted images | Done |
+| Network panel, node Docker image | Done |
+| CI | Done |
+| Self-hosted relay | Client-side option done; running your own relay server is on you |
+| Desktop app (Tauri) | Shell and Windows installer built; macOS/Linux untested |
+| No single host, view-only links, a storage peer that never sees plaintext | Not started |
+
 ## Documentation
 
 | Document | Covers |
@@ -207,25 +214,6 @@ or an always-on `node` instead.
 | [Deploy on Dokploy](docs/deploy-dokploy.md) | Hosting the web app, optionally node/relay/Blossom |
 
 ## Layout
-
-```mermaid
-flowchart TB
-    subgraph packages["packages/ — Rust libraries"]
-        core["core\nCRDT document, merge logic.\nNo I/O: the same code runs everywhere."]
-        net["net\nSync protocol: framing, auth, sessions, tickets, rate limits."]
-        wasm["wasm\nJS bindings; the iroh endpoint in the browser."]
-    end
-    subgraph apps["apps/ — binaries and shells"]
-        node["node\nAlways-on native peer (CLI)."]
-        web["web\nReact + Excalidraw editor, bridge, IndexedDB."]
-        desktop["desktop\nTauri shell around the web build."]
-    end
-    node --> net
-    wasm --> net
-    net --> core
-    web -.wraps.-> wasm
-    desktop -.wraps.-> web
-```
 
 ```
 apps/       node (native peer), web (browser app), desktop (Tauri shell)
