@@ -80,7 +80,7 @@ jobs:
           VITE_SHARE_URL: ${{ vars.SHARE_URL }}
           VITE_BLOSSOM: ${{ vars.BLOSSOM_URL }}
           VITE_RELAY: ${{ vars.RELAY_URL }}
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Optional signing. Without these the installers are unsigned and OSes will warn.
