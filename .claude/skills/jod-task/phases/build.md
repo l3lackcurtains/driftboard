@@ -14,7 +14,7 @@ Goal: the approved plan (or the current step) implemented on every layer, tests 
    - Open the model file next to the one you're writing and match its folder, naming, structure, UI pieces, classes, states and permission handling.
    - Grep before creating anything: reuse what exists. When something would now be duplicated, extract it and update the old callers.
    - No plan (`/jod-task build` alone)? Do the pattern study first.
-   - A convention set by this change (mode `new`/`growing`): add its line to the profile's Conventions now, so the next file follows it. In a lane, propose the line in the report instead; the main session adds it to the main checkout's profile.
+   - A convention set by this change (mode `new`/`growing`): say it in the report. Never edit the profile; only `/jod-init` does.
 4. **Build it right** ([principles.md](../../jod-engineering/references/principles.md)). Implement the plan's Engineering decisions now, not "later":
    - thin entry points
    - tenant-scoped queries

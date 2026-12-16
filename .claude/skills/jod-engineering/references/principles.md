@@ -1,6 +1,6 @@
 # Engineering principles
 
-Every task is built to these, not just "make it work". [patterns.md](patterns.md) is about *looking like* the codebase; this file is about *being well built*. For each principle, find how **this repo already does it** (the profile's "Reference implementations", or Grep) and use that. Don't invent a second way.
+Every task is built to these, not just "make it work". [patterns.md](patterns.md) is about *looking like* the codebase; this file is about *being well built*. For each principle, find how **this repo already does it** (Grep) and use that. Don't invent a second way.
 
 Apply what's relevant: a copy change doesn't need a scalability plan, but every new endpoint, query, job, form, money or data flow does.
 

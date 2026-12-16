@@ -9,23 +9,24 @@ Options: from the request (`verdict-only` = run the review and the checks, repor
 
 **Asks:** one short question that names the decision, the options and your recommendation, then stop and wait. Silence is not a yes. Use the prompts below verbatim where given.
 
-Step 2 of 2. `/jod-land` (step 1) reviews work and commits it to `development`; `/jod-ship` releases `development` to `main`. **This is the only place `main` is touched.** No PRs, no other branches into `main`. The branch names, how production runs, and whether pushing `main` deploys all come from `.claude/jod.md` (defaults: `development` → `main`). The full branch map, including the throwaway release-check branch, is in [branches.md](../jod-engineering/references/branches.md).
+Step 2 of 2. `/jod-land` (step 1) reviews work and commits it to `development`; `/jod-ship` releases `development` to `main`. **This is the only place `development` goes into `main`.** The one other way in is `/jod-hotfix`, for a fix to something already broken in production. No PRs, no other branches into `main`. The branch names, how production runs, and whether pushing `main` deploys all come from `.claude/jod.md` (defaults: `development` → `main`). The full branch map, including the throwaway release-check branch, is in [branches.md](../jod-engineering/references/branches.md).
 
 ## Context
 - Branch: run `git branch --show-current`
 - Status: run `git status --short || true`
-- Commits ahead of main: run `git rev-list --count main..development 2>/dev/null || echo 0`
+- Commits ahead of main: run `git log --oneline main..development 2>/dev/null | wc -l`
 - Waiting for main: run `git log --oneline main..development 2>/dev/null | head -40 || true`
 - Left running by jod: run `cat ~/.jod/processes.json 2>/dev/null || echo "none"`
 
 ## 1. Preconditions
-- **Branch:** you must be on `development`. On any other branch, stop: side branches go into `development` first (`/jod-land` does that).
-- **Uncommitted changes:** stop and say "run `/jod-land` first". Don't commit them here. **Profile-only fast path:** if `.claude/jod.md` is the only uncommitted path (a profile edit, no code), ask **'Commit only `.claude/jod.md` as `chore(profile): <what changed>` and continue?'** and wait; on yes, commit just that file on `development`, then continue. On no, stop and say run `/jod-land` first. Never widen this to code, plans or other files.
-- **In sync:** run `git fetch`. `development` must be pushed and level with `origin/development`. `main` must not have commits that `development` lacks, apart from earlier release merges (`git log --no-merges development..origin/main` must be empty). If it has any, stop and report them: someone touched `main` directly (`/jod-land` reviews them into `development`).
-- **Commits ahead:** count what's waiting with `git rev-list --count main..development`. If it is 0, say "nothing to ship: `development` has no commits ahead of `main`" and stop before any review, cleanup, gate or merge. Otherwise report the count: it is the whole release scope. Only committed changes count — uncommitted ones are handled above. A ship is due only when the user asks for it; never start one from a report's `Next:`.
+- **Pending work lands first.** If there are uncommitted changes, another branch or worktree with commits, an unreviewed commit, or a lane that isn't landed, run [land](../jod-land/SKILL.md) yourself before anything else: read it and follow it to the end, then continue here (skip its final 'what next?' question; ship goes on). Don't commit anything in ship itself, and don't ask first: running ship is the go-ahead for both. If land ends with blocked work or a red gate, stop and report: nothing ships. Land only reads `main`; it never touches it.
+  - **Profile-only fast path:** if `.claude/jod.md` is the only uncommitted path (a profile edit, no code), ask **'Commit only `.claude/jod.md` as `chore(profile): <what changed>` and continue?'** and wait; on yes, commit just that file on `development`, then continue. On no, run land. Never widen this to code, plans or other files.
+- **Branch:** after land you are on `development`; ship runs only there.
+- **In sync:** run `git pull`, then `git status`. If `development` is only ahead of `origin/development`, push it yourself (`git push origin development`) and go on; never stop for that or tell the user to run another command. If the pull or push fails (network, SSH), retry once, then stop, quote the error and say to run `/jod-ship` again. `main` must not have commits that `development` lacks, apart from earlier release merges (`git log --no-merges development..origin/main` must be empty). If it has any, stop and report them: someone touched `main` directly (`/jod-land` reviews them into `development`).
+- **Commits ahead:** count what's waiting with `git log --oneline main..development`. If it is 0, say "nothing to ship: `development` has no commits ahead of `main`" and stop before any review, cleanup, gate or merge. Otherwise report the count: it is the whole release scope. Only committed changes count, and land has just committed any pending ones. A ship is due only when the user asks for it; never start one from a report's `Next:`.
 
 ## 2. Start the read-only checks, in parallel
-Two checks only read the release, so they run side by side while you do the cleanup (§3); the gate (§4) waits for both. First pin what they read: `S=$(git rev-parse development)`, and give them a checkout of it that nobody edits (no install: they only read). With Orca, make it through Orca, or Orca can't start workers there: `orca worktree create --name ship-read-<short S> --base-branch $S --branch jod/ship-read/<short S> --setup skip --no-parent --json` (a throwaway branch at `$S`). Otherwise `git worktree add --detach <system temp>/jod-ship-read-<short S> $S`. Start them the runner's way ([runner-orca.md](../jod-engineering/references/runner-orca.md), [runner-local.md](../jod-engineering/references/runner-local.md)): Orca workers (the profile's `Reviewer agent` or the run's agent — a fresh session, never one that built the release; switch agents only if one cannot start or sign in, [definition](../jod-engineering/references/runner-orca.md#agents-in-a-run)), background subagents, or, inline, yourself one after the other. Each gets a self-contained, read-only brief: that checkout's path (Orca: `--worktree path:<it>`), the range `main...$S` (the pinned sha, not the branch name), the profile's absolute path, "change nothing", and "return findings as `path:line` · what's wrong · the failure scenario · confidence". Include the `/jod-land` disposition list — lane-review findings that were fixed or skipped, each with its one-line reason — so cross-commit reviewers don't re-report an issue already ruled out; a skipped finding comes back only when cross-commit context changes it.
+Two checks only read the release, so they run side by side while you do the cleanup (§3); the gate (§4) waits for both. First pin what they read: `S=$(git log -1 --format=%H development)`, and give them a checkout of it that nobody edits (no install: they only read). With Orca, make it through Orca, or Orca can't start workers there: `orca worktree create --name ship-read-<short S> --base-branch $S --branch jod/ship-read/<short S> --setup skip --no-parent --json` (a throwaway branch at `$S`). Otherwise `git worktree add --detach <system temp>/jod-ship-read-<short S> $S`. Start them the runner's way ([runner-orca.md](../jod-engineering/references/runner-orca.md), [runner-local.md](../jod-engineering/references/runner-local.md)): Orca workers (the profile's `Reviewer agent` or the run's agent — a fresh session, never one that built the release; switch agents only if one cannot start or sign in, [definition](../jod-engineering/references/runner-orca.md#agents-in-a-run)), background subagents, or, inline, yourself one after the other. Each gets a self-contained, read-only brief: that checkout's path (Orca: `--worktree path:<it>`), the range `main...$S` (the pinned sha, not the branch name), the profile's absolute path, "change nothing", and "return findings as `path:line` · what's wrong · the failure scenario · confidence". Include the `/jod-land` disposition list — lane-review findings that were fixed or skipped, each with its one-line reason — so cross-commit reviewers don't re-report an issue already ruled out; a skipped finding comes back only when cross-commit context changes it.
 - **Release review** of the combined diff `main...$S` with [review.md](../jod-engineering/references/review.md), limited to what the per-lane reviews in `/jod-land` couldn't see:
   - risk triage of HIGH files (§1);
   - cross-commit issues (§4): lanes that interact, leftovers, half-finished work, backfills, breaking API fields, permission changes;
@@ -54,7 +55,8 @@ When both checks have reported, remove the read-only checkout. Release the check
 - **`verdict-only`:** list the findings and the fixes they'd need; change nothing.
 - **Keep findings with confidence ≥ 80**; confirm each in the code yourself by opening the cited lines and tracing the failure scenario before acting on it. Pre-existing defects are 'Noticed, not done'.
 - **Small fix:** ≤ 20 changed lines in one file, no new dependency, and no change to money/auth/permission/data/schema/migration/env/infra/deploy code or to the profile, with a regression test you can run. Fix it on `development` with that test, run the focused test, commit `fix(scope): …`, push. The gate below tests it with everything else.
-- **Anything else is a BLOCK**, including a finding you can't classify: it goes through `/jod-fix` (a lane) and `/jod-land`, then `/jod-ship` again. Never build a feature-sized fix inside a release.
+- **Anything else is a BLOCK**, including a finding you can't classify: it goes through `/jod-fix` (a lane) and `/jod-land`, then `/jod-ship` again.
+- **A small issue that is already in production** (it also reproduces on `main`): offer **'This bug is already live. Fix it now with `/jod-hotfix` (recommended), or fix it on `development` and ship again?'** and wait. A hotfix doesn't ship the rest of the release; `development` gets `main` back when it is done. Never build a feature-sized fix inside a release.
 - Deploy-audit items that are steps, not bugs (set an env var, run a migration), go into the runbook.
 - **What the checks didn't see:** the cleanup and fix commits made since `$S`. Review and deploy-audit `git diff $S..development` yourself, with the same lists (it's small: deletions, a dependency removed, a fix or two), before the gate.
 
@@ -71,7 +73,7 @@ Everything heavy runs once, in one place, holding the heavy-run lock ([processes
 
 **Verdict:** a table of each check → pass/fail (with counts, or the first error), then **RELEASE** or **BLOCK**.
 - A production check that couldn't run (no Docker, no cluster access) counts as **BLOCK**. State exactly what wasn't verified; the user may accept the risk explicitly in chat ('accept the risk: <what wasn't verified>'), and you record that acceptance in the report.
-- On BLOCK: list the fixes needed, offer `/jod-fix`, and stop.
+- On BLOCK: list the fixes needed, offer `/jod-fix` (or `/jod-hotfix` for a small issue already in production), and stop.
 
 ## 5. Release (on RELEASE, unless `verdict-only`)
 If pushing `main` deploys (per the profile), first show the commits, the deploy audit and the post-deploy steps, and ask **'Release to production now? yes/no'**; stop and wait — proceed only on a yes. Otherwise, running `/jod-ship` is the go-ahead.
@@ -83,7 +85,7 @@ git push origin main
 git checkout development
 ```
 - **Conflict:** abort the merge (`git merge --abort`), switch back to `development`, and report.
-- **Never** force-push, open a PR, commit on `main` directly, or merge any branch other than `development` into it.
+- **Never** force-push, open a PR, commit on `main` directly, or merge any branch other than `development` into it (`/jod-hotfix` merges its own branch).
 
 ## Report
 Report as a release verdict and runbook ([report.md](../jod-engineering/references/report.md) → `/jod-ship`):
@@ -96,5 +98,4 @@ Report as a release verdict and runbook ([report.md](../jod-engineering/referenc
 - **Rollback:** how to undo the release, and anything one-way.
 - **Verify in production:** per change, how to see it works and what a failure looks like.
 - **Processes:** `0 left running`, and the clean checkout removed.
-- **Cleanup:** the cleanup reminder line, if cleanup is due ([cleanup](../jod-cleanup/SKILL.md) §5).
 - **Next:** deploy, and confirm you're back on `development`.
