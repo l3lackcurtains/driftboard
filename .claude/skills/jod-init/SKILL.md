@@ -7,6 +7,8 @@ description: "Create or refresh this repo's Jod profile (.claude/jod.md). Scans 
 
 Options: from the request (`refresh` = update an existing profile, keeping what the user wrote)
 
+Only this command writes the profile; nothing else adds to it later.
+
 The profile is how the rest of Jod adapts to each project: every skill reads `.claude/jod.md` first. Facts come from **evidence in the repo**; preferences come from **the user**. Mark anything you couldn't confirm as `TODO (confirm)`.
 
 ## 1. Scan the repo
@@ -34,12 +36,9 @@ Gather facts quietly. Use one Explore agent for a large monorepo.
 - **Runner** ([lanes.md](../jod-engineering/references/lanes.md)): `orca` when `ORCA_CLI_COMMAND` is set or `orca` is on the PATH (also note the agent CLIs it can start: `orca agent installed`, and whether the repo has an `orca.yaml` setup script); else `subagents` when this tool can start subagents; else `inline`. Also the **worktree setup** a new lane needs: the env files to copy (untracked `.env*`) and the install command (offline from the shared cache where the package manager supports it: pnpm and bun share one store; npm copies everything per worktree, so say that installs cost more there).
 - **Machine budget** ([processes.md](../jod-engineering/references/processes.md)): the number of cores, and the worker flag of each test runner, so the full-tests command uses about half of them (`--maxWorkers=50%`, `pytest -n <half>`). Record `Parallel tasks: 2` unless the machine is clearly larger. On `refresh`, add the cap to full-test commands that lack one.
 - **Hands-off:** generated code, vendored UI primitives.
-- **Specialist agents** (if the tool can start subagents): the agent types available, read from their descriptions. Map each one that fits to the area it would own (`apps/api → nestjs-developer`, `migrations → postgres-pro`); leave out generic ones. Show the mapping in step 2 so the user can correct it.
-- **Cleanup debt:** a rough count of tracker ids or history in comments, commented-out code, TODOs without an owner, and obviously orphaned files. Report it; don't fix it here.
-- **Patterns in use.** For each kind of thing (module or endpoint, validation, data access, error handling, list pagination, jobs, forms, tables, data hooks, state, styling, tests), find the best example. Note where the repo does the same thing two different ways, e.g. two form libraries, or two styles of data fetching.
 - **High-risk areas:** auth, permissions, payments or billing, money or stock, personal data, webhooks, crypto, outbound fetches.
 - **Maturity signals:**
-  - commit count and age (`git rev-list --count HEAD`, the first commit date);
+  - commit count and age (`git log --oneline | wc -l`, the first commit date);
   - the amount of source code;
   - test count;
   - conventions docs;
@@ -51,24 +50,21 @@ Before asking anything, give a short summary (≤12 lines):
 - the layers;
 - the verify commands;
 - the release flow;
-- the main patterns, with their example files;
-- the specialist agents and the area each would own (if any);
-- any inconsistencies;
 - the risky areas;
 - the maturity you read from the signals.
 
 The user's answers should react to this, not start from a blank page.
 
 ## 3. Ask how they want to work
-Ask the user: at most 2 rounds of up to 4 questions each.
+Ask the user: one round of up to 4 questions.
 - Every option comes from what you saw (their stack, their patterns), and the recommended option goes first.
 - Skip any question the repo already answers clearly.
 
-**Round 1: how Jod should behave.**
+**How Jod should behave.**
 - **Mode** (recommend from the maturity signals):
   - `established`: the patterns are settled; follow them strictly, and treat any new pattern or dependency as the user's decision.
-  - `growing`: follow existing patterns. Improvements are allowed as their own planned step, and new conventions are recorded once decided.
-  - `new`: few patterns exist yet. Choose the standard, boring option for this stack, ask when the choice matters, and record each convention in the profile so later work follows it.
+  - `growing`: follow existing patterns. Improvements are allowed as their own planned step.
+  - `new`: few patterns exist yet. Choose the standard, boring option for this stack and ask when the choice matters.
 - **Branches:** Jod's flow is fixed: work on `development`, side branches merge into `development`, and only `/jod-ship` merges `development` into `main`. No PRs. Ask only if the repo uses other names (`dev`, `master`), or if `development` doesn't exist yet (offer to create it from `main`).
 - **Production:** confirm how production runs and how to smoke-test it locally (health URL, one key request). Ask whether Claude may use a cluster context for server-side dry runs (Kubernetes only).
 - **Safety:**
@@ -78,26 +74,20 @@ Ask the user: at most 2 rounds of up to 4 questions each.
 - **Rigor:**
   - **Plan approval:** always / fast path for small changes (recommended) / only for multi-step work. Once a plan is approved, `/jod-task` runs all its steps without asking again.
   - **Tests:** test-first where it pays (recommended) / tests after, in the same change / only for logic and bugs.
-- **Lanes:** how many tasks may build at once (`Parallel tasks`; recommend 2), and, with Orca and more than one agent CLI, which agent builds and which reviews (a reviewer that isn't the builder's model catches more). Optionally a model and effort per role (a cheaper model for builders, a stronger one for reviewers); default: each agent's own.
+- **Lanes:** how many tasks may build at once (`Parallel tasks`; recommend 2).
 - **Orca setup** (runner `orca` only): offer to write `orca.yaml` ([runner-orca.md](../jod-engineering/references/runner-orca.md) "`orca.yaml`"): the setup script (env files, install), the archive script (what to stop per worktree), and whether to share `node_modules` into lanes instead of installing in each (recommended when lanes rarely change dependencies). Show the file; write it only on a yes.
-- **Cleanup cadence:** every 2 weeks (recommended for active repos) / after each release / only when I ask. It drives the reminder in the task, land and ship reports ([cleanup](../jod-cleanup/SKILL.md) §5). Mention the cleanup debt you found.
 
-**Round 2: patterns.** Ask only when needed:
-- **Inconsistencies you found:** which one is canonical? Example: "Forms use two different libraries (A in 12 files, B in 30 files). Which is the current way?" The other one becomes "legacy: don't copy".
-- **Mode `new`:** the conventions that matter for this stack and aren't decided yet. Offer the stack's standard choices. Examples: test location (next to the source / `__tests__/`); folder structure (by feature / by type); validation and data-fetching libraries; error-response shape.
 
 ## 4. Write `.claude/jod.md`
 Start from [assets/template.md](assets/template.md).
 - **Put in:** the facts from step 1 and the answers from step 3.
-- **Mark inconsistent patterns:** "current" and "legacy: don't copy".
-- **Keep it short:** every line is something Claude couldn't guess. Link to existing docs instead of copying them.
+- **Keep it minimal, for good:** under 100 lines, only what's necessary (the template is about 30; a big monorepo may use more rows, never more sections). Don't add sections, and don't ask for more; no other command edits it, and `refresh` rewrites in place, never appends. Every line is something Claude couldn't guess; link to docs instead of copying them.
 
 With `refresh`:
 - Read the existing profile first and keep what the user wrote. Update only what the repo shows has changed.
-- Check that each Reference implementation still exists and is still the newest of its kind.
 - Re-ask only the questions whose answer may have changed. For example, the Mode may move from `new` to `growing` as the codebase grows.
 - **Upgrade a 1.x profile** to what this version reads, keeping the user's values:
-  - add `Runner`, `Builder agent` and `Reviewer agent` (detected as in step 1), `Parallel tasks: 2`, and the worktree setup line;
+  - add `Runner`, `Parallel tasks: 2` and the worktree setup line; drop sections this version no longer writes (Agents, Architecture, Conventions, Reference implementations, Cleanup, Gotchas, Parallel sessions), keeping any the user wrote only if they ask;
   - replace watch-mode typecheck commands with their one-shot form, and cap full-test commands at half the cores;
   - update references to the old command names: `setup` is now `/jod-init`, `commit` is now `/jod-land`, and `/jod-task test` and `check` are land's test and check phases;
   - existing plans in `.claude/plans/` with no lane header: list them, and for each offer one of two, recommending the first when it has ticked steps or matching uncommitted changes in the checkout:

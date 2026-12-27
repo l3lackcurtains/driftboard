@@ -5,7 +5,7 @@ For `Runner: subagents` (the tool can start subagents) and `Runner: inline` (it 
 ## Open a lane
 In the main checkout:
 ```bash
-git fetch --quiet && git worktree add -b jod/<type>/<slug> .claude/worktrees/<slug> development
+git pull && git worktree add -b jod/<type>/<slug> .claude/worktrees/<slug> development
 ```
 - Then run the profile's "Worktree setup" in the new worktree: copy the env files it lists, run the install once (offline from the shared cache when the package manager supports it). No setup listed: copy `.env*` files that aren't in git, and run the frozen install.
 - Make sure `.claude/worktrees/` is in `.gitignore`; if not, say so and suggest adding it (don't edit `.gitignore` uninvited).

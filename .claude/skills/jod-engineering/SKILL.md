@@ -1,6 +1,6 @@
 ---
 name: jod-engineering
-description: "Jod's engineering standards plus this repo's profile (.claude/jod.md), for new, growing or established projects: stay in scope, follow (or set) the project's architecture and existing code patterns, build it right (boundaries, scalability, reliability, security), cover every surface a change touches, review with calibrated findings, and verify with evidence. Use whenever building or changing code in a repo (a feature, endpoint, schema, migration, job, permission, price or user-facing behaviour), reviewing a diff, or about to say a change is done or fixed, even when no jod command was run. These are background conventions that every jod command (init, task, fix, status, cleanup, land, ship) reads, not a command to run."
+description: "Jod's engineering standards plus this repo's profile (.claude/jod.md), for new, growing or established projects: stay in scope, follow (or set) the project's architecture and existing code patterns, build it right (boundaries, scalability, reliability, security), cover every surface a change touches, review with calibrated findings, and verify with evidence. Use whenever building or changing code in a repo (a feature, endpoint, schema, migration, job, permission, price or user-facing behaviour), reviewing a diff, or about to say a change is done or fixed, even when no jod command was run. These are background conventions that every jod command (init, task, fix, hotfix, status, cleanup, land, ship) reads, not a command to run."
 ---
 
 # Engineering standards (Jod)
@@ -18,8 +18,8 @@ The profile's **Mode** sets how strict this is:
 | Mode | Existing patterns | New pattern, dependency or convention |
 |---|---|---|
 | `established` | Follow strictly | The user's decision: stop and ask |
-| `growing` | Follow them; improvements as their own planned step | Allowed when the plan justifies it; record it in the profile's Conventions |
-| `new` | Few exist; reuse what does | Pick the stack's standard, boring option; ask when the choice is hard to undo; record it in Conventions |
+| `growing` | Follow them; improvements as their own planned step | Allowed when the plan justifies it |
+| `new` | Few exist; reuse what does | Pick the stack's standard, boring option; ask when the choice is hard to undo |
 
 The rules below apply in every mode. In `new`, "the plan justifies it" is usually enough. No profile? Treat the repo as `established` if it has real history and consistent patterns, otherwise as `growing`.
 - **Scope:** do what was asked and planned, nothing more.

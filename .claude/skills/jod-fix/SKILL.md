@@ -22,7 +22,7 @@ A screenshot path: Read the image. Rule out environment problems first: a miscon
 
 ## 2. Root cause
 - **Trace backward.** Find the line that produces the bad value, then ask who called it and with what, one level at a time, until you reach where the bad value first appears. Fix it there, not where it shows.
-- **It used to work?** Find a good commit and bisect before tracing: `git bisect start <bad> <good>`, then `git bisect run <focused test or script>`, then `git bisect reset` (in a temporary worktree: `git worktree add <tmp> HEAD`, removed afterwards). The first bad commit usually names the cause. Skip it when there's no known-good point or the check can't be scripted.
+- **It used to work?** Find a good commit and compare it with `git log` and `git diff <good> <bad>` first. If that doesn't narrow it, bisect: `git bisect start <bad> <good>`, then `git bisect run <focused test or script>`, then `git bisect reset` (in a temporary worktree: `git worktree add <tmp> HEAD`, removed afterwards). The first bad commit usually names the cause. Skip it when there's no known-good point or the check can't be scripted.
 - **One hypothesis at a time.** Write it down ("X because Y") and test it with the smallest change or log. Don't stack guesses.
 - **Show the evidence:** the line, the data, the query, in one or two sentences. Separate the cause from things that are merely odd.
 - **A specialist for the layer** ([agents.md](../jod-engineering/references/agents.md)): when the bug sits in one domain an available agent knows (a query plan, a container that won't start, a native crash, a cluster probe), give it the reproduction, the exact symptom and what you've ruled out, and ask for hypotheses with evidence, not a fix. You confirm the cause yourself.
@@ -59,5 +59,4 @@ Set the plan's `status: built` (for a lane, also close it per lanes.md §7), the
 - **Same bug elsewhere:** what was fixed, and what was left (with why).
 - **Proof so far:** the regression test failing without the fix and passing with it, and the revert check. The suites and the live re-check follow in `/jod-land`.
 - **Needs you:** anything outside code (a data fix, reconnecting an account, a setting).
-- **Learn:** if the bug came from a rule the code doesn't show, propose one Gotchas line for the profile (or a hook, if the same rule was broken before). Apply it only on the user's yes.
 - **Next:** `/jod-land`.
