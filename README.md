@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/tag/l3lackcurtains/driftboard?label=release)](https://github.com/l3lackcurtains/driftboard/releases)
 [![Licence](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence)
 
-[Download](https://github.com/l3lackcurtains/driftboard/releases) · [Documentation](docs/guide.md) · [Report Bug](https://github.com/l3lackcurtains/driftboard/issues) · [Request Feature](https://github.com/l3lackcurtains/driftboard/issues)
+[Live Demo](https://driftboard-phi.vercel.app) · [Download](https://github.com/l3lackcurtains/driftboard/releases) · [Documentation](docs/guide.md) · [Report Bug](https://github.com/l3lackcurtains/driftboard/issues) · [Request Feature](https://github.com/l3lackcurtains/driftboard/issues)
 
 </div>
 
