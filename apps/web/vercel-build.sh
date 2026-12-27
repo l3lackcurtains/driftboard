@@ -8,7 +8,12 @@ command -v clang >/dev/null 2>&1 || yum install -y clang clang-devel 2>/dev/null
 
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y \
   --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
-source "$HOME/.cargo/env"
+# rustup's env file location depends on $CARGO_HOME, which Vercel's build
+# image may already point at /rust instead of the usual ~/.cargo.
+for f in "$HOME/.cargo/env" "${CARGO_HOME:-/rust}/env"; do
+  [ -f "$f" ] && . "$f"
+done
+export PATH="${CARGO_HOME:-/rust}/bin:$HOME/.cargo/bin:$PATH"
 # Must equal the installed `wasm-bindgen` CLI version pinned in packages/wasm/Cargo.toml.
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 
