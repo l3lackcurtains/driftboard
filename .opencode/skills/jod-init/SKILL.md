@@ -90,7 +90,8 @@ With `refresh`:
 - Re-ask only the questions whose answer may have changed. For example, the Mode may move from `new` to `growing` as the codebase grows.
 - **Upgrade a 1.x profile** to what this version reads, keeping the user's values:
   - add `Landing: auto`, `Auto task: on`, `Runner`, `Parallel tasks: 2` and the worktree setup line; drop sections this version no longer writes (Agents, Architecture, Conventions, Reference implementations, Cleanup, Gotchas, Parallel sessions), keeping any the user wrote only if they ask;
-  - add the `Live` and `Not checked locally` lines under Production, and, when `start` is a Docker command, the command the image runs;
+  - add the `Live` and `Not checked locally` lines under Production;
+  - take Docker out of the release check: replace a `start` that is a Docker command with the command the image runs (the Dockerfile's `CMD`/`ENTRYPOINT`), and remove `docker compose … up`, `build`, `exec` or `down` and `jod-ship-check` from the Runtime, Health and smoke, and Full gate lines. Keep how production runs, the health URLs, the smoke steps and any warning such as "never Atlas". These lines came from jod, so they don't count as the user's own; list each one in the summary;
   - replace watch-mode typecheck commands with their one-shot form, and cap full-test commands at half the cores;
   - update references to the old command names: `setup` is now `/jod:init`, `commit` is now `/jod:land`, and `/jod:task test` and `check` are land's test and check phases;
   - existing plans in `.claude/plans/` with no lane header: list them, and for each offer one of two, recommending the first when it has ticked steps or matching uncommitted changes in the checkout:

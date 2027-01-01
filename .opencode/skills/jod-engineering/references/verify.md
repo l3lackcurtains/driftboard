@@ -33,9 +33,11 @@ jod.sh close                                            # always, pass or fail
 
 ## Production check
 Prove the built release starts and answers. Local, from the gate folder, **without Docker**, never against production.
+
+**No Docker holds even when the profile says otherwise.** Profiles written before 2.2 carry lines like `docker compose -p jod-ship-check up --build` or `start: docker compose up`: ignore that command, start the built output instead (step 3), and suggest `/jod:init refresh` in the report. Never build an image or start the app's own containers; each release would leave its images behind. Databases and caches the project already runs in Docker are fine to use.
 1. **Config:** the production env example with dummy secrets and local services. Every env var the code reads is in it, and a missing required one stops startup with a clear error.
 2. **Migrations,** if the release has any: on a throwaway database on a local server that already runs, twice.
-3. **Start the built output** on a free port with the profile's start command (for a container, the command its image runs), registered first ([processes.md](processes.md)). Then: health, one real request per changed area, no errors in the first 30 seconds of logs, a clean stop on SIGTERM (not checkable on Windows). Serverless or static: the framework's local preview, if it has one.
+3. **Start the built output** on a free port with the profile's start command (when production or the profile uses a container: the command its image runs, from the Dockerfile's `CMD`/`ENTRYPOINT`; a static site: a local file server), registered first ([processes.md](processes.md)). Then: health, one real request per changed area, no errors in the first 30 seconds of logs, a clean stop on SIGTERM (not checkable on Windows). Serverless or static: the framework's local preview, if it has one.
 4. **Read the deploy files** this release changed, without running them: entry file and port match the build, copied files exist in git, env names are in the example, images are pinned, health checks hit real endpoints.
 
 The container image is always reported as "not built here".
