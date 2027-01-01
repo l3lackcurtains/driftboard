@@ -1,5 +1,5 @@
 # Jod profile: driftboard
-<!-- Written by /jod-init and nothing else. Under 100 lines, only what's necessary: specific and true; link to docs instead of copying them. Don't append to it. -->
+<!-- Written by /jod:init and nothing else. Under 100 lines, only what's necessary: specific and true; link to docs instead of copying them. Don't append to it. -->
 ## How we work
 - Mode: `growing`. 30 commits in ~1 week, but design docs, tests and consistent patterns exist.
 - Plan approval: `fast path for small changes`.
@@ -28,9 +28,9 @@ Package manager: `pnpm 9, only`; tasks run through moon (`pnpm moon run …`). C
 | wasm | `cargo check -p driftboard-wasm --target wasm32-unknown-unknown` | none | none (built, not tested) |
 | web | `pnpm moon run web:typecheck` | `pnpm --dir apps/web exec vitest run src/<file>.test.ts` | `pnpm --dir apps/web exec vitest run --maxWorkers=50%` (~2 s) |
 | desktop | `cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml` | none | none (clippy `-D warnings` in CI; first compile ~6 min) |
-Full gate (`/jod-ship`): `pnpm install --frozen-lockfile` · `cargo fmt --all` · `pnpm moon run :format :lint :test web:typecheck web:build` · `cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --locked -- -D warnings` · no e2e suite yet.
+Full gate (`/jod:ship`): `pnpm install --frozen-lockfile` · `cargo fmt --all` · `pnpm moon run :format :lint :test web:typecheck web:build` · `cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --locked -- -D warnings` · no e2e suite yet.
 ## Branches and release
-- Work on `development`; only `/jod-ship` (and `/jod-hotfix`) merge into `main`. No PRs.
+- Work on `development`; only `/jod:ship` (and `/jod:hotfix`) merge into `main`. No PRs.
 - Pushing `main` deploys: `no`. Releases are tag-driven (`vX.Y.Z` triggers `.github/workflows/release.yml`). Confirm timing first: `yes`.
 ## Production
 - Runtime: `Docker Compose`; definition: `compose.yaml` (services `web`, `node`); start: `docker compose up -d --build web`.
